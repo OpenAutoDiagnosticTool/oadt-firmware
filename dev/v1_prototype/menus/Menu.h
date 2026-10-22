@@ -19,7 +19,6 @@ protected:
     MenuID id;
     CANController* can;
     Terminal* terminal;
-    MenuConfigSettings config; 
 };
 
 #endif
