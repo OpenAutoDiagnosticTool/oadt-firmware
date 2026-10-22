@@ -6,11 +6,12 @@
 
 class Terminal {
     public:
-        int init(TerminalConfigSettings);
-        void display(char* text);
-        char wait_key();
-        char* wait_line();
-        void clear();
+        Terminal(TerminalConfigSettings config) : config(config) {}
+        virtual ~Terminal() = default;
+        virtual void display(char* text);
+        virtual char wait_key();
+        virtual char* wait_line();
+        virtual void clear();
 
     protected:
         TerminalConfigSettings config;  

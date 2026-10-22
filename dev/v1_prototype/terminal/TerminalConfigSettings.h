@@ -2,10 +2,8 @@
 #ifndef TERMINAL_CONFIG_SETTINGS_H
 #define TERMINAL_CONFIG_SETTINGS_H
 
-hewwo 
-
-struct TerminalConfigSettings {
-
-};
+// Define Configuration Settings Here!
+// Some examples could be echoing, whitespace, etc.
+struct TerminalConfigSettings {};
 
 #endif
