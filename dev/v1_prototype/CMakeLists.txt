@@ -35,13 +35,10 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(v1_prototype main.cpp )
+add_executable(v1_prototype v1_prototype.cpp )
 
 pico_set_program_name(v1_prototype "v1_prototype")
 pico_set_program_version(v1_prototype "0.1")
-
-# Generate PIO header
-pico_generate_pio_header(v1_prototype ${CMAKE_CURRENT_LIST_DIR}/blink.pio)
 
 # Modify the below lines to enable/disable output over UART/USB
 pico_enable_stdio_uart(v1_prototype 0)
@@ -59,7 +56,7 @@ target_include_directories(v1_prototype PRIVATE
 # Add any user requested libraries
 target_link_libraries(v1_prototype 
         hardware_spi
-        hardware_pio
+        hardware_watchdog
         )
 
 pico_add_extra_outputs(v1_prototype)
