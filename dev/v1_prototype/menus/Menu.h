@@ -1,4 +1,6 @@
-#pragma once
+// Header Guards
+#ifndef MENU_H
+#define MENU_H
 
 #include "terminal/Terminal.h"
 #include "can/CANController.h"
@@ -19,3 +21,5 @@ protected:
     Terminal* terminal;
     MenuConfigSettings config; 
 };
+
+#endif
