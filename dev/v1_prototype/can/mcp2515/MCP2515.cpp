@@ -61,12 +61,12 @@ int MCP2515::set_bitrate(int bitrate) {
 }
 
 // Method to Send Arbitrary CAN Messages
-int MCP2515::transmit(CANFrame frame) {
+int MCP2515::transmit(CAN_DFrame frame) {
 
 }
 
 // Method to Receive Arbitrary CAN Messages
-CANFrame* MCP2515::receive() {
+CAN_DFrame* MCP2515::receive() {
 
 }
 

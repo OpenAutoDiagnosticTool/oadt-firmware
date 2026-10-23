@@ -34,8 +34,8 @@ class MCP2515 : public CANController {
 
         // Define Required Overwritten Implementations for Interface 
         int set_bitrate(int bitrate) override;
-        int transmit(CANFrame frame) override;
-        CANFrame* receive() override;
+        int transmit(CAN_DFrame frame) override;
+        CAN_DFrame* receive() override;
 
         // Define MCP2515-Specific Public Classes
         int read_register(uint8_t addr, uint8_t &out);
