@@ -11,6 +11,7 @@ class MCP2515 : public CANController {
     public:
         // Define MCP2515-Specific Input Pins in Constructor
         MCP2515(
+            int SPI_PORT,
             int RESET_PIN,
             int CS_PIN,
             int SO_PIN,
@@ -19,6 +20,7 @@ class MCP2515 : public CANController {
             int INT_PIN,
             int bitrate = 500000
         ) : 
+        SPI_PORT_(SPI_PORT),
         RESET_PIN_(RESET_PIN),
         CS_PIN_(CS_PIN),
         SO_PIN_(SO_PIN),
@@ -48,6 +50,7 @@ class MCP2515 : public CANController {
 
 
     private:
+        int SPI_PORT_;
         int RESET_PIN_;
         int CS_PIN_;
         int SO_PIN_;

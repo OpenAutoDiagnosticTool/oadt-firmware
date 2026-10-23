@@ -3,8 +3,22 @@
 
 // Method to Initialize the MCP2515 Chip
 int MCP2515::init() {
-    // Setup 10MHz Communication Module
-    spi_init(SPI_PORT, 10 * 1000000);
+    // TODO
+    // Filter Out Possible Pin Definitions To See if Valid
+
+    // Initialize SPI Communication
+    spi_init((SPI_PORT_) ? spi0 : spi1, 10 * 1000000);
+
+    /* PIN DEFINITIONS */  
+    // Setup Reset & Interrupt GPIO Pins
+    gpio_set_function(RESET_PIN, GPIO_FUNC_SIO);
+    gpio_set_function(INT_PIN, GPIO_FUNC_SIO);
+
+    // Setup SPI Pins
+    gpio_set_function(CS_PIN, GPIO_FUNC_SPI);
+    gpio_set_function(SO_PIN, GPIO_FUNC_SPI);
+    gpio_set_function(SI_PIN,  GPIO_FUNC_SPI);
+    gpio_set_function(SCK_PIN, GPIO_FUNC_SPI);
 }
 
 // Method to change the configuration mode of the chip
