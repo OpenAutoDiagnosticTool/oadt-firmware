@@ -12,7 +12,7 @@ class CANController {
         virtual ~CANController() = default;
 
         // Default Init, Can Be Overwritten
-        virtual int init() {return 0;};
+        virtual int init() = 0;
         
         // Default Shutdown, Can Be Overwritten
         virtual void shutdown() {};

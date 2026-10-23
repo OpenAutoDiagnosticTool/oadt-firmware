@@ -12,9 +12,6 @@
 #define PIN_SCK  18
 #define PIN_MOSI 19
 
-
-
-
 int main()
 {
     stdio_init_all();

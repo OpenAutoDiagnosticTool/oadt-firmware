@@ -2,23 +2,28 @@
 #ifndef MENU_H
 #define MENU_H
 
-#include "terminal/Terminal.h"
-#include "can/CANController.h"
+#include "Terminal.h"
 
 // Define menu ID layout
 enum class MenuID {Main, Config, Sensor, DTC};
 
 class Menu {
 public:
-    Menu(MenuID id) : id(id) {}
+    // Base Constructor (All Children NEED id & terminal!)
+    Menu(
+        MenuID id,
+        Terminal* terminal
+    ) : 
+    id_(id), 
+    terminal_(terminal) {};
+
     virtual ~Menu() = default;
     virtual int enter() = 0;
     virtual void shutdown() {};
 
 protected:
-    MenuID id;
-    CANController* can;
-    Terminal* terminal;
+    MenuID id_;
+    Terminal* terminal_;
 };
 
 #endif

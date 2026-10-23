@@ -11,12 +11,12 @@ class MCP2515 : public CANController {
     public:
         // Define MCP2515-Specific Input Pins in Constructor
         MCP2515(
-            uint RESET_PIN,
-            uint CS_PIN,
-            uint SO_PIN,
-            uint SI_PIN,
-            uint SCK_PIN,
-            uint INT_PIN,
+            int RESET_PIN,
+            int CS_PIN,
+            int SO_PIN,
+            int SI_PIN,
+            int SCK_PIN,
+            int INT_PIN,
             int bitrate = 500000
         ) : 
         RESET_PIN_(RESET_PIN),
@@ -27,6 +27,9 @@ class MCP2515 : public CANController {
         INT_PIN_(INT_PIN),
         bitrate_(bitrate) {};
 
+        // Define Chip Initialization Sequence
+        int init() override {};
+
         // Define Required Overwritten Implementations for Interface 
         int set_bitrate(int bitrate) override;
         int transmit(CANFrame frame) override;
@@ -35,18 +38,22 @@ class MCP2515 : public CANController {
         // Define MCP2515-Specific Public Classes
         int read_register(uint8_t addr, uint8_t &out);
         int write_register(uint8_t addr, uint8_t value);
+        int modify_register(uint8_t addr, uint8_t mask, uint8_t value);
+
+        // Helper function for common operation
+        int set_mode(int mode);
 
         // Define Optional Overwritten Shutdown Method (for Controller Reset)
         void shutdown();
 
 
     private:
-        uint RESET_PIN_;
-        uint CS_PIN_;
-        uint SO_PIN_;
-        uint SI_PIN_;
-        uint SCK_PIN_;
-        uint INT_PIN_;
+        int RESET_PIN_;
+        int CS_PIN_;
+        int SO_PIN_;
+        int SI_PIN_;
+        int SCK_PIN_;
+        int INT_PIN_;
         int bitrate_;
 };
 
