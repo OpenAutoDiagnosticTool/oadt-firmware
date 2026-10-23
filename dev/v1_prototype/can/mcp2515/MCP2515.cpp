@@ -1,30 +1,40 @@
 #include "MCP2515.h"
 #include "hardware/spi.h"
+#include <set>
+#include <map>
 
 // Method to Initialize the MCP2515 Chip
 int MCP2515::init() {
     // TODO
     // Filter Out Possible Pin Definitions To See if Valid
 
+
+    // Define Spi Type
+    spi = (SPI_PORT_) ? spi0 : spi1;
+
     // Initialize SPI Communication
-    spi_init((SPI_PORT_) ? spi0 : spi1, 10 * 1000000);
+    spi_init(spi, 10 * 1000000);
 
     /* PIN DEFINITIONS */  
     // Setup Reset & Interrupt GPIO Pins
     gpio_set_function(RESET_PIN, GPIO_FUNC_SIO);
     gpio_set_function(INT_PIN, GPIO_FUNC_SIO);
 
-    // Setup SPI Pins
-    gpio_set_function(CS_PIN, GPIO_FUNC_SPI);
+    // Setup MUXed SPI Pins
     gpio_set_function(SO_PIN, GPIO_FUNC_SPI);
     gpio_set_function(SI_PIN,  GPIO_FUNC_SPI);
     gpio_set_function(SCK_PIN, GPIO_FUNC_SPI);
+
+    // Setup Chip Select GPIO Pin & Set Default to HIGH
+    gpio_init(CS_PIN_);
+    gpio_set_dir(CS_PIN_, GPIO_OUT);
+    gpio_put(CS_PIN_, 1);    
 }
 
 // Method to change the configuration mode of the chip
 int MCP2515::set_mode(int mode) {
     /*
-    MODES
+    SUPPORTED MODES
     1 = Configuration
     2 = Sleep
     3 = Normal
@@ -32,6 +42,7 @@ int MCP2515::set_mode(int mode) {
     5 = Loopback
     */
 
+    // Some Modes May be Unsupported Later due to Security Concerns
     std::map<int, uint8_t> CNF_values = {
         (1, 0x00),
         (2, 0x20),
@@ -41,7 +52,7 @@ int MCP2515::set_mode(int mode) {
     };
 
     // Check to see if the mode is supported.
-    if (!CNF_values.contains(mode)) return 1;
+    if (CNF_values.find(mode) == CNF_values.end()) return 1;
 
     // Send BIT MODIFY command to CANCTRL register [7:5] bits
     return(modify_register(0x0F, 0xE0, CNF_values[mode]));
@@ -50,7 +61,19 @@ int MCP2515::set_mode(int mode) {
 
 // Method to BIT Modify Specific Register on Chip
 int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
+    // TODO: Check if Register is Valid Register
+    const std::set<uint8_t> valid_registers = {
+        0x30,0x40,0x50,0x60,0x70,0x28,0x29,0x2A,0x2B,
+        0x0C,0x2C,0x0D,0x2D,0x0F,0x1F,0x2F,0x3F,0x4F,0x5F,0x6F,0x7F
+    };
 
+    // Check if Chosen Register is a Compatible Register
+    if (valid_registers.find(addr) == valid_registers.end()) return 1;
+
+    uint8_t bit_mod_comm[4] = {0x05, addr, mask, value};
+
+    // Send Bit Modify Command to MCP2515 Chip
+    spi_write_blocking(spi, bit_mod_comm, 4);
 
     return 0;
 }

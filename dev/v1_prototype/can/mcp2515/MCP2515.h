@@ -58,6 +58,7 @@ class MCP2515 : public CANController {
         int SCK_PIN_;
         int INT_PIN_;
         int bitrate_;
+        spi_inst_t* spi;
 };
 
 #endif
