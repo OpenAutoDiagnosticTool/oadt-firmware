@@ -17,21 +17,29 @@ int MCP2515::init() {
 
     /* PIN DEFINITIONS */  
     // Setup Reset & Interrupt GPIO Pins
-    gpio_set_function(RESET_PIN, GPIO_FUNC_SIO);
-    gpio_set_function(INT_PIN, GPIO_FUNC_SIO);
+    gpio_init(RESET_PIN_);
+    gpio_set_dir(RESET_PIN_, GPIO_OUT);
+
+    gpio_init(INT_PIN_);
+    gpio_set_dir(INT_PIN_, GPIO_IN);
+
+    gpio_init(INT_PIN_, GPIO_FUNC_SIO);
 
     // Setup MUXed SPI Pins
-    gpio_set_function(SO_PIN, GPIO_FUNC_SPI);
-    gpio_set_function(SI_PIN,  GPIO_FUNC_SPI);
-    gpio_set_function(SCK_PIN, GPIO_FUNC_SPI);
+    gpio_set_function(SO_PIN_, GPIO_FUNC_SPI);
+    gpio_set_function(SI_PIN_,  GPIO_FUNC_SPI);
+    gpio_set_function(SCK_PIN_, GPIO_FUNC_SPI);
 
     // Setup Chip Select GPIO Pin & Set Default to HIGH
     gpio_init(CS_PIN_);
     gpio_set_dir(CS_PIN_, GPIO_OUT);
     gpio_put(CS_PIN_, 1);    
+
+    // Reset Chip
+    reset();
 }
 
-// Method to change the configuration mode of the chip
+// Helper Method to change the configuration mode of the chip
 int MCP2515::set_mode(int mode) {
     /*
     SUPPORTED MODES
@@ -61,24 +69,24 @@ int MCP2515::set_mode(int mode) {
 
 // Method to BIT Modify Specific Register on Chip
 int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
-    // TODO: Check if Register is Valid Register
+    // Check if Register is Valid Register
     const std::set<uint8_t> valid_registers = {
         0x30,0x40,0x50,0x60,0x70,0x28,0x29,0x2A,0x2B,
         0x0C,0x2C,0x0D,0x2D,0x0F,0x1F,0x2F,0x3F,0x4F,0x5F,0x6F,0x7F
     };
 
-    // Check if Chosen Register is a Compatible Register
     if (valid_registers.find(addr) == valid_registers.end()) return 1;
 
+    // Create SPI Instruction
     uint8_t bit_mod_comm[4] = {0x05, addr, mask, value};
 
-    // Send Bit Modify Command to MCP2515 Chip
+    // Send Bit Modify Instruction to MCP2515 Chip
     spi_write_blocking(spi, bit_mod_comm, 4);
 
     return 0;
 }
 
-// Method to Set CAN Protocol Data Bitrate
+// Helper Method to Set CAN Protocol Data Bitrate
 int MCP2515::set_bitrate(int bitrate) {
 
 }
@@ -103,7 +111,14 @@ int write_register(uint8_t addr, uint8_t value) {
 
 }
 
-// Method to Shutdown MCP2515 (Activate Reset Pin)
+// Method to Reset MCP2515
+void reset() {
+    gpio_put(RESET_PIN, 0);
+    sleep_ms(500);
+    gpio_put(RESET_PIN, 1);
+}
+
+// Method to Shutdown MCP2515
 void shutdown() {
-    
+    reset();
 }
