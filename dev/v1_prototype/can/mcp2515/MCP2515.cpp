@@ -88,7 +88,21 @@ int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
 
 // Helper Method to Set CAN Protocol Data Bitrate
 int MCP2515::set_bitrate(int bitrate) {
+    // First, check if requested bit rate is valid.
+    // This is found with maximum BRP division supported with MCP2515.
+    // Max BRP is 64x, so at most 64x smaller bitrate can be supported.
 
+    // First, check if bitrate is in valid range.
+    if (bitrate > osc_freq_ || bitrate < osc_freq / 64) return 1;
+
+    // Check if bitrate is integer divisible by value.
+    if (osc_freq_ % bitrate != 0) return 1;
+
+    // Calculate BRP
+    uint8_t BRP = (osc_freq_ / bitrate) - 1;
+
+    // Send bit modify command to CNF1 to update BRP
+    return(modify_register(0x2A, 0x3F, BRP));
 }
 
 // Method to Send Arbitrary CAN Messages

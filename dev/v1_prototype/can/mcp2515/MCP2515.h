@@ -18,7 +18,8 @@ class MCP2515 : public CANController {
             int SI_PIN,
             int SCK_PIN,
             int INT_PIN,
-            int bitrate = 500000
+            int bitrate = 500000,
+            int osc_freq = 16000000
         ) : 
         SPI_PORT_(SPI_PORT),
         RESET_PIN_(RESET_PIN),
@@ -27,7 +28,8 @@ class MCP2515 : public CANController {
         SI_PIN_(SI_PIN),
         SCK_PIN_(SCK_PIN),
         INT_PIN_(INT_PIN),
-        bitrate_(bitrate) {};
+        bitrate_(bitrate),
+        osc_freq_(osc_freq) {};
 
         // Define Chip Initialization Sequence
         int init() override {};
@@ -58,6 +60,7 @@ class MCP2515 : public CANController {
         int SCK_PIN_;
         int INT_PIN_;
         int bitrate_;
+        int osc_freq_;
         spi_inst_t* spi;
 };
 
