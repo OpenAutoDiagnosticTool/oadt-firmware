@@ -107,7 +107,7 @@ int MCP2515::set_bitrate(int bitrate) {
 
 // Method to Send Arbitrary CAN Messages
 int MCP2515::transmit(CAN_DFrame frame) {
-
+    // 
 }
 
 // Method to Receive Arbitrary CAN Messages
@@ -117,12 +117,35 @@ CAN_DFrame* MCP2515::receive() {
 
 // Method to Read Arbitrary Chip Register
 int read_register(uint8_t addr, uint8_t &out) {
+    // Check if register valid
+    if (addr | 0x80 == addr) return 1;
 
+    // Create SPI Instruction
+    uint8_t read_reg_cmd[3] = {0x03, addr, 0x00};
+    uint8_t response[3] = {0x00, 0x00, 0x00};
+
+    // Complete Write-Read Operation
+    spi_write_read_blocking(spi, read_reg_cmd, response, 3);
+
+    // Define response
+    out = response[2]
+
+    return 0;
 }
 
 // Method to Write to Specific Chip Registers
 int write_register(uint8_t addr, uint8_t value) {
+    // Check if register valid
+    if (addr | 0x80 == addr) return 1;
 
+    // TODO: Filter out acceptable registers here!
+
+    // Create SPI Instruction
+    uint8_t write_reg_cmd[3] = {0x02, addr, value};
+
+    spi_write_blocking(spi, write_reg_cmd, 3);
+
+    return 0;
 }
 
 // Method to Reset MCP2515
