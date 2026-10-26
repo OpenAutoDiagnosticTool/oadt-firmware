@@ -3,7 +3,7 @@
 #define MCP2515_H
 
 #include <stdint.h>
-#include "CANController.h"
+#include "../CANController.h"
 
 
 // Derived MCP2515 Implementation of CANController
@@ -48,6 +48,7 @@ class MCP2515 : public CANController {
         int set_mode(int mode);
 
         // Define Optional Overwritten Shutdown Method (for Controller Reset)
+        void reset();
         void shutdown();
 
 
@@ -61,7 +62,7 @@ class MCP2515 : public CANController {
         int INT_PIN_;
         int bitrate_;
         int osc_freq_;
-        spi_inst_t* spi;
+        spi_inst_t* spi_;
 };
 
 #endif

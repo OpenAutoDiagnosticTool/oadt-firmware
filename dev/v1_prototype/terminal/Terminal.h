@@ -6,7 +6,6 @@
 
 class Terminal {
     public:
-        Terminal(TerminalConfigSettings config) : config(config) {}
         virtual ~Terminal() = default;
         virtual void display(char* text);
         virtual char wait_key();

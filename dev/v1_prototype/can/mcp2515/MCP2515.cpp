@@ -10,10 +10,10 @@ int MCP2515::init() {
 
 
     // Define Spi Type
-    spi = (SPI_PORT_) ? spi0 : spi1;
+    spi_ = (SPI_PORT_) ? spi0 : spi1;
 
     // Initialize SPI Communication
-    spi_init(spi, 10 * 1000000);
+    spi_init(spi_, 10 * 1000000);
 
     /* PIN DEFINITIONS */  
     // Setup Reset & Interrupt GPIO Pins
@@ -29,11 +29,7 @@ int MCP2515::init() {
     gpio_set_function(SO_PIN_, GPIO_FUNC_SPI);
     gpio_set_function(SI_PIN_,  GPIO_FUNC_SPI);
     gpio_set_function(SCK_PIN_, GPIO_FUNC_SPI);
-
-    // Setup Chip Select GPIO Pin & Set Default to HIGH
-    gpio_init(CS_PIN_);
-    gpio_set_dir(CS_PIN_, GPIO_OUT);
-    gpio_put(CS_PIN_, 1);    
+    gpio_set_function(CS_PIN_, GPIO_FUNC_SPI);
 
     // Reset Chip
     reset();
@@ -81,7 +77,7 @@ int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
     uint8_t bit_mod_comm[4] = {0x05, addr, mask, value};
 
     // Send Bit Modify Instruction to MCP2515 Chip
-    spi_write_blocking(spi, bit_mod_comm, 4);
+    spi_write_blocking(spi_, bit_mod_comm, 4);
 
     return 0;
 }
@@ -93,7 +89,7 @@ int MCP2515::set_bitrate(int bitrate) {
     // Max BRP is 64x, so at most 64x smaller bitrate can be supported.
 
     // First, check if bitrate is in valid range.
-    if (bitrate > osc_freq_ || bitrate < osc_freq / 64) return 1;
+    if (bitrate > osc_freq_ || bitrate < osc_freq_ / 64) return 1;
 
     // Check if bitrate is integer divisible by value.
     if (osc_freq_ % bitrate != 0) return 1;
@@ -105,7 +101,7 @@ int MCP2515::set_bitrate(int bitrate) {
     return(modify_register(0x2A, 0x3F, BRP));
 }
 
-// Method to Send Arbitrary CAN Messages
+// Method to Send Arbitrary CAN Dataframe Messages
 int MCP2515::transmit(CAN_DFrame frame) {
     // 
 }
@@ -116,7 +112,7 @@ CAN_DFrame* MCP2515::receive() {
 }
 
 // Method to Read Arbitrary Chip Register
-int read_register(uint8_t addr, uint8_t &out) {
+int MCP2515::read_register(uint8_t addr, uint8_t &out) {
     // Check if register valid
     if (addr | 0x80 == addr) return 1;
 
@@ -125,7 +121,7 @@ int read_register(uint8_t addr, uint8_t &out) {
     uint8_t response[3] = {0x00, 0x00, 0x00};
 
     // Complete Write-Read Operation
-    spi_write_read_blocking(spi, read_reg_cmd, response, 3);
+    spi_write_read_blocking(spi_, read_reg_cmd, response, 3);
 
     // Define response
     out = response[2]
@@ -134,7 +130,7 @@ int read_register(uint8_t addr, uint8_t &out) {
 }
 
 // Method to Write to Specific Chip Registers
-int write_register(uint8_t addr, uint8_t value) {
+int MCP2515::write_register(uint8_t addr, uint8_t value) {
     // Check if register valid
     if (addr | 0x80 == addr) return 1;
 
@@ -143,19 +139,19 @@ int write_register(uint8_t addr, uint8_t value) {
     // Create SPI Instruction
     uint8_t write_reg_cmd[3] = {0x02, addr, value};
 
-    spi_write_blocking(spi, write_reg_cmd, 3);
+    spi_write_blocking(spi_, write_reg_cmd, 3);
 
     return 0;
 }
 
 // Method to Reset MCP2515
-void reset() {
-    gpio_put(RESET_PIN, 0);
+void MCP2515::reset() {
+    gpio_put(RESET_PIN_, 0);
     sleep_ms(500);
-    gpio_put(RESET_PIN, 1);
+    gpio_put(RESET_PIN_, 1);
 }
 
 // Method to Shutdown MCP2515
-void shutdown() {
+void MCP2515::shutdown() {
     reset();
 }
