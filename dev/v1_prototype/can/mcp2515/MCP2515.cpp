@@ -2,6 +2,9 @@
 #include "hardware/spi.h"
 #include <set>
 #include <map>
+#include "pico/stdlib.h"
+#include "pico/sync.h"
+#include "hardware/gpio.h"
 
 // Method to Initialize the MCP2515 Chip
 int MCP2515::init() {
@@ -33,6 +36,9 @@ int MCP2515::init() {
 
     // Reset Chip
     reset();
+
+    // Initialize Helper Semaphore
+    sem_init(&can_sem, 0, 1);
 }
 
 // Helper Method to change the configuration mode of the chip
@@ -102,8 +108,114 @@ int MCP2515::set_bitrate(int bitrate) {
 }
 
 // Method to Send Arbitrary CAN Dataframe Messages
+// Note: This method will also ensure that Extended ID mode is enabled if extended = true.
 int MCP2515::transmit(CAN_DFrame frame) {
-    // 
+    int max_attempts = 5;
+    int tx_timeout = 50; // TX Timeout in ms
+
+    // First, Check if Standard Identifier & DLC in Valid Range
+    if (frame.id >= 2048 || frame.DLC >= 16) return 1;
+
+    // Build Transmission Command
+    uint8_t transmit_cmd[14];
+    
+    // Set Instruction Byte to Load TXB0
+    transmit_cmd[0] = 0x40;
+
+    // Set SIDH Register
+    transmit_cmd[1] = (uint8_t) (frame.id >> 3);
+
+    // If standard CAN Message being used, SIDH/SIDL buffers need to be filled.
+    // If extended CAN Message being used, EID8, EID0 buffers also need to be used.
+    if (frame.extended) {
+        // Additional Extended ID Check
+        if (frame.e_id >= 262144) return 1;
+
+        // Set SIDL Register
+        transmit_cmd[2] = (uint8_t)(((frame.id & 0x0005) << 5) | frame.e_id >> 15) | 0x08;
+
+        // Set EID8 Register
+        transmit_cmd[3] = (uint8_t)(((frame.e_id >> 8) & 0x00FF));
+
+        // Set EID0 Register
+        transmit_cmd[4] = (uint8_t)(frame.e_id & 0x00FF);
+
+    } else {
+        // Set SIDL Register with EXIDE = 0 and arbitrary EID bits
+        transmit_cmd[2] = ((uint8_t)(frame.id & 0x0005) << 5) | 0x00;
+
+        // Fill EID8 and EID0 registers will dummy 0's
+        transmit_cmd[3] = 0x00;
+        transmit_cmd[4] = 0x00;
+    }
+
+    // Set DLC Register
+    transmit_cmd[5] = frame.DLC;
+
+    // Set Data Registers
+    for (int i=0; i<frame.DLC; i++) {
+        transmit_cmd[6+i] = frame.Data[i];
+    }
+
+    // Transmit LOAD TX BUFFER command over SPI
+    spi_write_blocking(spi_, transmit_cmd, 6+frame.DLC);
+
+    // Send RTS command for TX Buffer 0
+    rts(0);
+    
+    // Wait for Interrupt pin to go low, showing that transmission is over.
+    for (int attempt = 0; attempt < max_attempts; attempt++) {
+        sem_reset(&can_sem, 0);
+
+        // Wait for Interrupt pin to go low, showing that transmission is over.
+        // Otherwise, transmission timed out.
+        // This means transmission either lost during arbitration or was never sent.
+        
+        // Two ways to implement this. One is to have an active interrupt with the interrupt pin.
+        // Two is to simply wait a certain amount of time, then read the transmission buffer for results.
+        gpio_set_irq_enabled_with_callback(INT_PIN_, GPIO_IRQ_EDGE_FALL, true, &gpio_callback);
+
+        if (sem_acquire_timeout_ms(&can_sem, tx_timeout)) {
+            // Int pin pulled low
+
+            // Check if TX successful. If TX successful, return 0.
+            // If TX not successful, continue.
+            
+            // Check TXB0CTRL[4] TXERR
+            uint8_t txb = 0x00;
+
+            // Return 1 if register read failed
+            if (read_register(0x30, &txb)) return 1;
+
+            if (txb & 0x10 == 0x00) {
+                // No Transmission Error, Return
+
+                // Disable interrupt pin IRQ    
+                gpio_set_irq_enabled(INT_PIN_, GPIO_IRQ_EDGE_FALL, false);
+
+                return 0;
+            }            
+        } else {
+            // Clear TXReq bit to stop TXBuffer0 tranmission
+            modify_register(0x30, 0x08, 0);
+        }  
+    }        
+
+    // Disable interrupt pin IRQ    
+    gpio_set_irq_enabled(INT_PIN_, GPIO_IRQ_EDGE_FALL, false);
+
+    return 1;
+}
+
+// Helper function to easily send Request to Send (RTS command) for specific TX buffer
+// Buffers are 0-indexed, TXB0 is the first buffer
+int MCP2515::rts(uint8_t buffer) {
+    if (buffer > 2) return 1;
+
+    uint8_t rts_cmd = (1 << buffer) | 0x80;
+    spi_write_blocking(spi_, &rts_cmd, 1);
+
+    return 0;
 }
 
 // Method to Receive Arbitrary CAN Messages
@@ -114,7 +226,7 @@ CAN_DFrame* MCP2515::receive() {
 // Method to Read Arbitrary Chip Register
 int MCP2515::read_register(uint8_t addr, uint8_t &out) {
     // Check if register valid
-    if (addr | 0x80 == addr) return 1;
+    if (addr >= 0x80) return 1;
 
     // Create SPI Instruction
     uint8_t read_reg_cmd[3] = {0x03, addr, 0x00};
@@ -154,4 +266,9 @@ void MCP2515::reset() {
 // Method to Shutdown MCP2515
 void MCP2515::shutdown() {
     reset();
+}
+
+// Helper method used with interrupts to provide asynchronous communication
+void MCP2515::gpio_callback(uint8_t gpio, uint32_t events) {
+    sem_release(&can_sem);
 }
