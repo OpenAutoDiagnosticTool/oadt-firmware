@@ -39,21 +39,14 @@ class MCP2515 : public CANController {
         // Define Required Overwritten Implementations for Interface 
         int set_bitrate(int bitrate) override;
         int transmit(CAN_DFrame frame) override;
-        CAN_DFrame* receive() override;
+        int receive(CAN_DFrame &frame) override;
 
         // Define MCP2515-Specific Public Classes
-        int read_register(uint8_t addr, uint8_t &out);
-        int write_register(uint8_t addr, uint8_t value);
-        int modify_register(uint8_t addr, uint8_t mask, uint8_t value);
-        int rts(uint8_t buffer);
-        
-        // May be desired to more direct functionality in the future.
-        //int load_tx_buffer(uint8_t buffer, uint8_t* data, uint8_t length);
+        int safe_read_register(uint8_t addr, uint8_t &out);
+        int safe_write_register(uint8_t addr, uint8_t value);
+        int safe_modify_register(uint8_t addr, uint8_t mask, uint8_t value);
 
-        // May be desired for faster speeds in the future
-        //int load_tx_data_only(uint8_t buffer, uint8_t* data, uint8_t length);
-
-        // Helper function for common operation
+        // Helper function for common mode setting operation
         int set_mode(int mode);
 
         // Define Optional Overwritten Shutdown Method (for Controller Reset)
@@ -63,7 +56,15 @@ class MCP2515 : public CANController {
 
     private:
         // Semaphore interrupt function. Used for timeout & async operations.
-        void gpio_callback(uint8_t gpio, uint32_t events);
+        void interrupt_handler(uint8_t gpio, uint32_t events);
+
+        // Define MCP2515-Specific Private Classes
+        // These classes do not restrict the input and are used for core functionality.
+        int read_register(uint8_t addr, uint8_t &out);
+        int write_register(uint8_t addr, uint8_t value);
+        int modify_register(uint8_t addr, uint8_t mask, uint8_t value);
+        int rts(uint8_t buffer);
+        int read_RX_buffer(uint8_t buffer, uint8_t data[14]);
 
         uint SPI_PORT_;
         uint RESET_PIN_;
@@ -74,8 +75,13 @@ class MCP2515 : public CANController {
         uint INT_PIN_;
         uint bitrate_;
         uint osc_freq_;
-        spi_inst_t* spi_;
-        semaphore_t can_sem;
+        spi_inst_t* spi_;        
+        semaphore_t rx0_sem;
+        semaphore_t rx1_sem;
+        semaphore_t tx0_sem;
+        semaphore_t tx1_sem;
+        semaphore_t tx2_sem;
+
 };
 
 #endif

@@ -11,7 +11,6 @@ int MCP2515::init() {
     // TODO
     // Filter Out Possible Pin Definitions To See if Valid
 
-
     // Define Spi Type
     spi_ = (SPI_PORT_) ? spi0 : spi1;
 
@@ -37,8 +36,33 @@ int MCP2515::init() {
     // Reset Chip
     reset();
 
-    // Initialize Helper Semaphore
-    sem_init(&can_sem, 0, 1);
+    // Initialize TX & RX Semaphores
+    sem_init(&tx0_sem, 0, 1);
+    sem_init(&tx1_sem, 0, 1);
+    sem_init(&tx2_sem, 0, 1);
+    sem_init(&rx0_sem, 0, 1);
+    sem_init(&rx1_sem, 0, 1);
+
+    // Initialize Interrupt Function with INT pin
+    gpio_set_irq_enabled_with_callback(INT_PIN_, GPIO_IRQ_EDGE_FALL, true, &interrupt_handler);
+
+    // Configure Interrupt Enable Register
+    // Enable TX0 buffer and Message Error interrupts
+    // NOTE: If TX1/2 buffers utilized, this will need to be changed!
+    // NOTE: RX0 / RX1 interrupts not enabled by default, since this would
+    // break the interrupt system. This is because if you have an RX interrupt enabled,
+    // clearing the interrupt pin ALSO allows the data to be overwritten ]=
+    write_register(0x2B, 0x84); 
+
+    // Disable RXnBF receiver pins (put into Hi-Z states)
+    write_register(0x0C, 0x0C);
+
+    // NOTE: THIS WILL HAVE TO CHANGE IF CONNECTED TO REAL VEHICLE! WE DO NOT WANT
+    // TO LISTEN TO ALL BUS TRAFFIC, BUT IT WILL HELP FOR v1_prototype IMPLEMENTATION!
+    // Configure RX0 buffer to read ALL valid CAN messages (no filtering)
+    // Additionally, disable RX0 -> RX1 rollover
+    // This means that ALL bus traffic will go & wait through RX1!
+    modify_register(0x60, 0x64, 0x60);
 }
 
 // Helper Method to change the configuration mode of the chip
@@ -165,17 +189,12 @@ int MCP2515::transmit(CAN_DFrame frame) {
     
     // Wait for Interrupt pin to go low, showing that transmission is over.
     for (int attempt = 0; attempt < max_attempts; attempt++) {
-        sem_reset(&can_sem, 0);
+        sem_reset(&tx0_sem, 0);
 
         // Wait for Interrupt pin to go low, showing that transmission is over.
         // Otherwise, transmission timed out.
         // This means transmission either lost during arbitration or was never sent.
-        
-        // Two ways to implement this. One is to have an active interrupt with the interrupt pin.
-        // Two is to simply wait a certain amount of time, then read the transmission buffer for results.
-        gpio_set_irq_enabled_with_callback(INT_PIN_, GPIO_IRQ_EDGE_FALL, true, &gpio_callback);
-
-        if (sem_acquire_timeout_ms(&can_sem, tx_timeout)) {
+        if (sem_acquire_timeout_ms(&tx0_sem, tx_timeout)) {
             // Int pin pulled low
 
             // Check if TX successful. If TX successful, return 0.
@@ -189,10 +208,6 @@ int MCP2515::transmit(CAN_DFrame frame) {
 
             if (txb & 0x10 == 0x00) {
                 // No Transmission Error, Return
-
-                // Disable interrupt pin IRQ    
-                gpio_set_irq_enabled(INT_PIN_, GPIO_IRQ_EDGE_FALL, false);
-
                 return 0;
             }            
         } else {
@@ -200,9 +215,6 @@ int MCP2515::transmit(CAN_DFrame frame) {
             modify_register(0x30, 0x08, 0);
         }  
     }        
-
-    // Disable interrupt pin IRQ    
-    gpio_set_irq_enabled(INT_PIN_, GPIO_IRQ_EDGE_FALL, false);
 
     return 1;
 }
@@ -218,8 +230,84 @@ int MCP2515::rts(uint8_t buffer) {
     return 0;
 }
 
-// Method to Receive Arbitrary CAN Messages
-CAN_DFrame* MCP2515::receive() {
+// Method to Receive Arbitrary CAN Messages on RX0 Buffer
+int MCP2515::receive(CAN_DFrame &frame) {
+    int rx_timeout = 1000; // One second RX timeout
+
+    // Two situations can arise:
+    // One - Data was already read into buffer before function was called.
+    // Two - Data has yet to be received - reset semaphore and wait on a timeout.
+
+    // First, check to see if new data has been received that has not been cleared.
+    // When not in active reception mode, the interrupt is disabled, so the flag must
+    // be checked instead.
+    uint8_t interrupts;
+    bool stale_data = false;
+    
+    if (read_register(0x2C, &interrupts)) return 1;
+
+    if (interrupts & 0x01 == 0x01) {
+        // Stale data is being kept on receive buffer, need to read.
+        stale_data = true;
+    } else {
+        // No message have been received yet, turn on RX interrupts.
+        modify_register(0x2B, 0x01, 0x01);
+
+        // NOTE: It is not specified if the INT pin will go low if the enable pin is set
+        // AFTER the flag is already set. This could cause a race condition where while modifying
+        // the CANINTE register to include RX interrupts, an RX message came in!
+
+        // Suspiciously read receive flag again to mitigate this possible race condition.
+        if(read_register(0x2C, &interrupts)) {
+            modify_register(0x2B, 0x01, 0x00);
+            return 1;
+        }
+
+        // Throw stale data flag if tricky race condition is found.
+        stale_data = (interrupts & 0x01 == 0x01);
+    }
+
+    if (!stale_data) {
+        // Handle semaphore interrupt method
+        sem_reset(&rx0_sem, 0);
+
+        bool timed_out = true;
+        if (sem_acquire_timeout_ms(&rx0_sem, rx_timeout)) {
+            // Int pin pulled low.
+            timed_out = false;
+        }
+
+        // Disable further RX interrupts
+        modify_register(0x2B, 0x01, 0x00);
+
+        // May want to change this int if you want to display separate timeout error.
+        if (timed_out) return 1;
+    }
+
+    // Read RX0 buffer
+    uint8_t rx_data[14];
+    if (read_RX_buffer(0, rx_data)) return 1;
+    
+    // Parse RX Buffer into CAN Dataframe struct
+    frame.id = rx_data[1] << 
+
+}
+
+int MCP2515::read_RX_buffer(uint8_t buffer_num, uint8_t data[14]) {
+    // Check if buffer is in valid range
+    if (buffer_num > 1) return 1;
+    
+    uint8_t read_RXbuf_cmd[14] = {0x00};
+
+    // Create READ RX BUFFER instruction byte
+    if (buffer_num == 0) {
+        read_RXbuf_cmd[0] = 0x90; 
+    } else {
+        read_RXbuf_cmd[0] = 0x94;
+    }
+
+    spi_write_read_blocking(spi_, read_RXbuf_cmd, data, 14);
+
 
 }
 
@@ -236,17 +324,17 @@ int MCP2515::read_register(uint8_t addr, uint8_t &out) {
     spi_write_read_blocking(spi_, read_reg_cmd, response, 3);
 
     // Define response
-    out = response[2]
+    out = response[2];
 
     return 0;
 }
+
+// TODO: Method to Read Mask Filters
 
 // Method to Write to Specific Chip Registers
 int MCP2515::write_register(uint8_t addr, uint8_t value) {
     // Check if register valid
     if (addr | 0x80 == addr) return 1;
-
-    // TODO: Filter out acceptable registers here!
 
     // Create SPI Instruction
     uint8_t write_reg_cmd[3] = {0x02, addr, value};
@@ -254,6 +342,13 @@ int MCP2515::write_register(uint8_t addr, uint8_t value) {
     spi_write_blocking(spi_, write_reg_cmd, 3);
 
     return 0;
+}
+
+// TODO: Safe baby method for register writing (public interface)
+int MCP2515::safe_write_register(uint8_t addr, uint8_t value) {
+    // Pass register addresses through an exclusion list.
+
+
 }
 
 // Method to Reset MCP2515
@@ -268,7 +363,46 @@ void MCP2515::shutdown() {
     reset();
 }
 
-// Helper method used with interrupts to provide asynchronous communication
-void MCP2515::gpio_callback(uint8_t gpio, uint32_t events) {
-    sem_release(&can_sem);
+// Dedicted INT pin interrupt handler allows asynchronous communication
+// Need to handle ALL interrupt flags since interrupt flags don't clear until
+// all interrupt flags manually cleared with microcontroller.
+void MCP2515::interrupt_handler(uint8_t gpio, uint32_t events) {
+    uint8_t interrupt_flags;
+    uint8_t enabled_interrupts;
+    
+    // First, Send Read Command to see what flag bits are active
+    read_register(0x2C, &interrupt_return);
+
+    // Then, Send Read Command to see what interrupts are enabled
+    read_register(0x2B, &enabled_interrupts);
+
+    // The interrupts that need to be cleared are the AND of the two registers
+
+    // Handle Semaphores for TX + RX
+    // Need two IF statements since many RX and TX can activate
+    // at the same exact time, which could cause data to be missed on the RX side. 
+    
+    uint8_t active_bits = interrupt_flags & enabled_interrupts;
+    if (active_bits & 0x01 == 0x01) {
+        sem_release(&rx0_sem);
+    }
+
+    if (active_bits & 0x02 == 0x02) {
+        sem_release(&rx1_sem);
+    }
+
+    if (active_bits & 0x04 == 0x04) {
+        sem_release(&tx0_sem);
+    }
+
+    if (active_bits & 0x08 == 0x08) {
+        sem_release(&tx1_sem);
+    }
+
+    if (active_bits & 0x10 == 0x10) {
+        sem_release(&tx2_sem);
+    }
+
+    // The interrupts that need to be cleared are the AND of the flag & enable registers
+    modify_register(0x2C, active_bits, 0x00);
 }

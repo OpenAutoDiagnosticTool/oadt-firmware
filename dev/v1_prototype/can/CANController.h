@@ -19,8 +19,8 @@ class CANController {
 
         // Interface Contract 
         virtual int set_bitrate(int rate) = 0;
-        virtual int transmit(CAN_DFrame) = 0;
-        virtual CAN_DFrame* receive() = 0;
+        virtual int transmit(CAN_DFrame frame) = 0;
+        virtual int receive(CAN_DFrame &frame) = 0;
 };
 
 #endif
