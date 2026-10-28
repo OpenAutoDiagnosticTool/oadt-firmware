@@ -289,8 +289,27 @@ int MCP2515::receive(CAN_DFrame &frame) {
     if (read_RX_buffer(0, rx_data)) return 1;
     
     // Parse RX Buffer into CAN Dataframe struct
-    frame.id = rx_data[1] << 
+    frame.id = (rx_data[1] << 3) + (rx_data[2] >> 5);
 
+    // See if frame is extended or not
+    if (rx_data[2] & 0x04 == 0x04) {
+        // Frame has an extended ID
+        frame.extended = true;
+
+        // Parse Extended ID
+        frame.e_id = ((rx_data[2] & 0x03) << 16) + rx_data[3] << 8 + rx_data[4];
+    } else {
+        // Frame doesn't have an extended ID
+        frame.extended = false;
+    }
+
+    frame.DLC = rx_data[5] & 0x0F;
+
+    for (int i = 0; i < frame.DLC; i++) {
+        frame.Data[i] = rx_data[6+i];
+    }
+
+    return 0;
 }
 
 int MCP2515::read_RX_buffer(uint8_t buffer_num, uint8_t data[14]) {
@@ -308,7 +327,7 @@ int MCP2515::read_RX_buffer(uint8_t buffer_num, uint8_t data[14]) {
 
     spi_write_read_blocking(spi_, read_RXbuf_cmd, data, 14);
 
-
+    return 0;    
 }
 
 // Method to Read Arbitrary Chip Register
