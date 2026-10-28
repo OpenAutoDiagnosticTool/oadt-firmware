@@ -1,5 +1,7 @@
 #include "OBDParser.h"
 #include <cstdio>
+#include <stdlib.h>
+#include <cstdint>
 
 int OBDParser::convert_sensor_data(
     int PID, 
@@ -76,4 +78,31 @@ int OBDParser::convert_sensor_data(
 
     return 0;
 
+}
+
+int OBDParser::convert_DTC(uint16_t dtc, char buf[5]) {
+    // Convert raw DTC_Data into 5-digit character code (simple)
+    switch(dtc >> 14) {
+        case 0:
+            buf[0] = 'P';
+            break;
+        case 1:
+            buf[0] = 'C';
+            break;
+        case 2:
+            buf[0] = 'B';
+            break;
+        case 3:
+            buf[0] = 'U';
+            break;
+        default:
+            // If this default statement executes, god help you.
+            return 1;
+    }
+
+    buf[1] = itoa((dtc >> 12) & 3);
+    buf[2] = itoa((dtc >> 8) & 0x0F);
+    buf[3] = itoa((dtc >> 4) & 0x0F);
+    buf[4] = itoa(dtc & 0x0F);
+    return 0;
 }
