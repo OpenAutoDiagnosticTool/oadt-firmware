@@ -2,8 +2,8 @@
 #ifndef SENSOR_DATA_MENU_H
 #define SENSOR_DATA_MENU_H
 
-#include "terminal/Terminal.h"
-#include "can/mcp2515/MCP2515.h"
+#include "terminal/USB_Terminal.h"
+#include "can/MCP2515.h"
 #include "../Menu.h"
 
 class SensorMenu : public Menu {
@@ -19,7 +19,6 @@ class SensorMenu : public Menu {
         int enter() override {};
 
     private:
-    
         MCP2515* mcp2515;
 };
 

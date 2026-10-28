@@ -96,12 +96,20 @@ int MCP2515::set_mode(int mode) {
 // Method to BIT Modify Specific Register on Chip
 int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
     // Check if Register is Valid Register
-    const std::set<uint8_t> valid_registers = {
+    static constexpr uint8_t valid_registers[21] = {
         0x30,0x40,0x50,0x60,0x70,0x28,0x29,0x2A,0x2B,
         0x0C,0x2C,0x0D,0x2D,0x0F,0x1F,0x2F,0x3F,0x4F,0x5F,0x6F,0x7F
     };
 
-    if (valid_registers.find(addr) == valid_registers.end()) return 1;
+    bool found = 0;
+    for (uint8_t reg : valid_registers) {
+        if (reg == addr) {
+            found = 1;
+            break;
+        }
+    }
+    
+    if (!found) return 1;
 
     // Create SPI Instruction
     uint8_t bit_mod_comm[4] = {0x05, addr, mask, value};

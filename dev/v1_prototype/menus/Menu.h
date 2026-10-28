@@ -2,7 +2,7 @@
 #ifndef MENU_H
 #define MENU_H
 
-#include "terminal/Terminal.h"
+#include "terminal/USB_Terminal.h"
 
 // Define menu ID layout
 enum class MenuID {Main, Config, Sensor, DTC};
