@@ -6,7 +6,11 @@
 class OBDParser {
     public:
         // Support for service modes 1 & 2 sensor translation
-        char* convert_sensor_data(int PID, int* data);
+        int convert_sensor_data(int PID, 
+    int* data, 
+    size_t data_length,
+    char* cb,
+    size_t buf_len);
 
         // Support for converting raw DTC bytes into character codes
         char* convert_DTC(int DTC_Data);                
