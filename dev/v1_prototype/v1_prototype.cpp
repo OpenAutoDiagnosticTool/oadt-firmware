@@ -5,17 +5,14 @@
 #include "pico/stdlib.h"
 #include "hardware/watchdog.h"
 
-// Main App Header
-#include "app/OADT_App.h"
-
 // Terminal Implementation Header
-#include "terminal/USB_Terminal/USB_Terminal.h"
+#include "terminal/USB_Terminal.h"
 
 // Menu Headers
-#include "menus/ConfigMenu/ConfigMenu.h"
-#include "menus/DTCMenu/DTCMenu.h"
-#include "menus/MainMenu/MainMenu.h"
-#include "menus/SensorMenu/SensorMenu.h"
+#include "menus/ConfigMenu.h"
+#include "menus/DTCMenu.h"
+#include "menus/MainMenu.h"
+#include "menus/SensorMenu.h"
 
 // OBD Parser Header
 #include "obd/OBDParser.h"

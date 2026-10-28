@@ -4,13 +4,13 @@
 
 #include "terminal/USB_Terminal.h"
 #include "can/MCP2515.h"
-#include "../Menu.h"
+#include "Menu.h"
 
 class SensorMenu : public Menu {
     public:
         // Define Constructor
         SensorMenu(
-        Terminal* terminal, 
+        USB_Terminal* terminal, 
         MCP2515* controller,
         OBDParser* parser) : 
         Menu(MenuID::Config, terminal),

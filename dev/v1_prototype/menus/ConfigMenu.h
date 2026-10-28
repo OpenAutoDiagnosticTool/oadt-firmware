@@ -2,9 +2,9 @@
 #ifndef CONFIG_MENU_H
 #define CONGIH_MENU_H
 
-#include "terminal/Terminal.h"
-#include "can/mcp2515/MCP2515.h"
-#include "../Menu.h"
+#include "terminal/USB_Terminal.h"
+#include "can/MCP2515.h"
+#include "Menu.h"
 
 class ConfigMenu : public Menu {
     public:

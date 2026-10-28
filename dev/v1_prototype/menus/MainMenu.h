@@ -2,9 +2,9 @@
 #ifndef MAIN_MENU_H
 #define MAIN_MENU_H
 
-#include "terminal/Terminal.h"
-#include "can/mcp2515/MCP2515.h"
-#include "../Menu.h"
+#include "terminal/USB_Terminal.h"
+#include "can/MCP2515.h"
+#include "Menu.h"
 
 class MainMenu : public Menu {
     public:

@@ -12,7 +12,7 @@ public:
     // Base Constructor (All Children NEED id & terminal!)
     Menu(
         MenuID id,
-        Terminal* terminal
+        USB_Terminal* terminal
     ) : 
     id_(id), 
     terminal_(terminal) {};
@@ -23,7 +23,7 @@ public:
 
 protected:
     MenuID id_;
-    Terminal* terminal_;
+    USB_Terminal* terminal_;
 };
 
 #endif
