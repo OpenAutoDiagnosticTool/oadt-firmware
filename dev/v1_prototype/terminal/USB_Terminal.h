@@ -4,9 +4,10 @@
 
 class USB_Terminal {
     public:
-        void display(char* text);
+        int init();
+        int display(char* text);
         char wait_key();
-        char* wait_line();
+        int wait_line(char buf[32]);
         void clear();
 
 };
