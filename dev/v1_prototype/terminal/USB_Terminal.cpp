@@ -38,8 +38,10 @@ int USB_Terminal::wait_line(char buf[33]) {
 
         // Parse for letters and numbers
         if (48 <= in <= 57 || 65 <= in <= 90 || 97 <= in <= 122 && n < 31) {
-            // Echo letters/numbers to terminal
+            // Echo letter/number to terminal
             printf("%c", in);
+
+            // Insert character into buffer
             buf[n] = in;
         } else {
             continue;
@@ -50,9 +52,8 @@ int USB_Terminal::wait_line(char buf[33]) {
     return 1;
 }
 
-void USB_Terminal::clear() {
-    // Send ASCII clear code to terminal
-    static constexpr char clear_code[7] = "\33[[2J\r";
-    display((char*)clear_code);
+int USB_Terminal::clear() {
+    // Send VT100 clear code to terminal
+    return(display("\33[[2J\r"));
 }
 
