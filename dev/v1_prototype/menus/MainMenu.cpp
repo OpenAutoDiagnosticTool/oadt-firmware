@@ -106,6 +106,12 @@ int MainMenu::enter() {
                 // Shutdown Confirmation Menu
                 terminal_->display((char*)shutdown_confirm_msg);                
 
+                char in = terminal_->wait_key();
+                if (in == 13) {
+                    state = 6;
+                } else {
+                    state = 0;
+                }
                 break;
             case 6:
                 // Shutdown activated;
