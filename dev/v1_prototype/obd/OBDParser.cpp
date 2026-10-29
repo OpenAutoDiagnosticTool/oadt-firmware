@@ -80,7 +80,7 @@ int OBDParser::convert_sensor_data(
 
 }
 
-int OBDParser::convert_DTC(uint16_t dtc, char buf[5]) {
+int OBDParser::convert_DTC(uint16_t dtc, char buf[6]) {
     // Convert raw DTC_Data into 5-digit character code (simple)
     switch(dtc >> 14) {
         case 0:
@@ -104,5 +104,6 @@ int OBDParser::convert_DTC(uint16_t dtc, char buf[5]) {
     buf[2] = itoa((dtc >> 8) & 0x0F);
     buf[3] = itoa((dtc >> 4) & 0x0F);
     buf[4] = itoa(dtc & 0x0F);
+    buf[5] = '\0'; // Null-terminate the string
     return 0;
 }

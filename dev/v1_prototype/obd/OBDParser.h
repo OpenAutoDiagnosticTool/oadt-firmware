@@ -15,7 +15,7 @@ class OBDParser {
         );
 
         // Support for converting raw DTC bytes into character codes
-        int convert_DTC(uint16_t DTC_Data, char buf[5]);                
+        int convert_DTC(uint16_t DTC_Data, char buf[6]);                
 };
 
 #endif
