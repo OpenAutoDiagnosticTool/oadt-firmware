@@ -10,7 +10,7 @@ class ConfigMenu : public Menu {
     public:
         // Define Constructor
         ConfigMenu(
-        Terminal* terminal, 
+        USB_Terminal* terminal, 
         MCP2515* controller) : 
         Menu(MenuID::Config, terminal),
         mcp2515(controller) {};

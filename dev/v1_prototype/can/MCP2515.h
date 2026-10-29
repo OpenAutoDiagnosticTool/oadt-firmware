@@ -7,6 +7,7 @@
 #include "pico/sync.h"
 #include "hardware/gpio.h"
 #include "CANFrame.h"
+#include <spi.h>
 
 // Derived MCP2515 Implementation of CANController
 class MCP2515 {

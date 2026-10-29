@@ -11,7 +11,7 @@ class DTCMenu : public Menu {
     public:
         // Define Constructor
         DTCMenu(
-        Terminal* terminal, 
+        USB_Terminal* terminal, 
         MCP2515* controller,
         OBDParser* parser) : 
         Menu(MenuID::Config, terminal),
