@@ -12,6 +12,7 @@
 #include "pico/stdlib.h"
 #include "hardware/spi.h"
 #include "config.h"
+#include <stdio.h>
 
 /* ====================================================================== */
 /* 1. Chip constants                                                      */
@@ -112,6 +113,67 @@ static uint8_t current_mode(void) {
     return reg_read(REG_CANSTAT) & MODE_MASK;
 }
 
+#if MCP2515_DIAGNOSTICS
+/* Temporary wiring troubleshooter. Prints what the Pico actually sees on
+ * each SPI line so a bad connection can be found without desoldering.
+ * Turn off with MCP2515_DIAGNOSTICS 0 in config.h once the chip responds. */
+static void run_diagnostics(void) {
+    printf("\n--- MCP2515 diagnostics ---\n");
+
+    /* Our output pins: confirm the Pico is driving them as expected. */
+    printf("[1] CS    (GP%d) level: %d  (expect 1)\n",
+           MCP2515_PIN_CS, gpio_get(MCP2515_PIN_CS));
+    printf("[2] RESET (GP%d) level: %d  (expect 1)\n",
+           MCP2515_PIN_RESET, gpio_get(MCP2515_PIN_RESET));
+
+    /* MISO with pull-down (SDK default) vs pull-up. With CS high the
+     * MCP2515 leaves SO floating, so it should follow whichever pull is on.
+     * If it stays 0 with the pull-up, something is shorting it to GND. */
+    gpio_pull_down(MCP2515_PIN_MISO);
+    sleep_ms(1);
+    int miso_pd = gpio_get(MCP2515_PIN_MISO);
+    gpio_pull_up(MCP2515_PIN_MISO);
+    sleep_ms(1);
+    int miso_pu = gpio_get(MCP2515_PIN_MISO);
+    printf("[3] MISO  (GP%d) idle: pull-down=%d pull-up=%d  (expect 0 and 1)\n",
+           MCP2515_PIN_MISO, miso_pd, miso_pu);
+
+    /* Register reads with MISO pulled up: 0xFF means nobody drove the line. */
+    printf("[4] @%d Hz : CANSTAT=0x%02X CANCTRL=0x%02X  (expect 0x80 0x87)\n",
+           MCP2515_SPI_BAUD, reg_read(REG_CANSTAT), reg_read(REG_CANCTRL));
+
+    /* Same again at a very slow clock, to rule out signal quality. */
+    spi_set_baudrate(MCP2515_SPI_PORT, 100000);
+    chip_reset();
+    printf("[5] @100000 Hz: CANSTAT=0x%02X CANCTRL=0x%02X  (expect 0x80 0x87)\n",
+           reg_read(REG_CANSTAT), reg_read(REG_CANCTRL));
+    spi_set_baudrate(MCP2515_SPI_PORT, MCP2515_SPI_BAUD);
+
+    /* Interpretation. */
+    uint8_t stat = reg_read(REG_CANSTAT);
+    printf("Diagnosis: ");
+    if (miso_pu == 0) {
+        printf("MISO (GP%d) is stuck LOW -> solder bridge to GND or wrong pad.\n",
+               MCP2515_PIN_MISO);
+    } else if (miso_pd == 1) {
+        printf("MISO (GP%d) is stuck HIGH -> bridge to VCC/another pin.\n",
+               MCP2515_PIN_MISO);
+    } else if (stat == 0xFF) {
+        printf("Nothing drives MISO -> chip unpowered, CS not reaching chip,\n"
+               "           or SO not connected to GP%d.\n", MCP2515_PIN_MISO);
+    } else if (stat == 0x00) {
+        printf("Chip answers with zeros -> RESET held low, no/bad SCK or SI,\n"
+               "           or SI/SO swapped.\n");
+    } else if ((stat & MODE_MASK) == MODE_CONFIG) {
+        printf("Chip OK. Keep the MISO pull-up enabled.\n");
+    } else {
+        printf("Garbled reply (0x%02X) -> intermittent joint or noise on SCK.\n",
+               stat);
+    }
+    printf("---------------------------\n\n");
+}
+#endif
+
 /* ====================================================================== */
 /* 3. Public API                                                          */
 /* ====================================================================== */
@@ -128,8 +190,34 @@ mcp2515_status_t mcp2515_init(void) {
     gpio_set_dir(MCP2515_PIN_CS, GPIO_OUT);
     cs_end();
 
+        /* RESET is active low: while it is 0 the chip is held in reset and
+     * ignores SPI. Pulse it low briefly, then release it high so the
+     * chip starts up in a clean state. */
+    gpio_init(MCP2515_PIN_RESET);
+    gpio_set_dir(MCP2515_PIN_RESET, GPIO_OUT);
+    gpio_put(MCP2515_PIN_RESET, 0);   /* assert reset              */
+    sleep_ms(5);
+    gpio_put(MCP2515_PIN_RESET, 1);   /* release reset: chip runs  */
+    sleep_ms(10);                     /* let the oscillator settle */
+
     /* --- Reset the chip. It always wakes up in configuration mode. --- */
     chip_reset();
+
+#if MCP2515_DIAGNOSTICS
+    run_diagnostics();
+#endif
+
+#if MCP2515_SCOPE_TEST
+    /* Repeat one known transaction forever so it can be captured on a
+     * scope: RESET (0xC0), then READ CANSTAT (0x03 0x0E) -> expect 0x80. */
+    printf("SCOPE TEST: looping RESET + READ CANSTAT every ~11 ms\n");
+    while (true) {
+        chip_reset();
+        reg_read(REG_CANSTAT);
+        sleep_ms(1);
+    }
+#endif
+
     if (current_mode() != MODE_CONFIG) {
         return MCP2515_ERR_NO_CHIP;   /* No reply => wiring or power problem */
     }

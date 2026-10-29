@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "pico/stdlib.h"
 
+#include "config.h"
 #include "mcp2515.h"
 #include "obd.h"
 
@@ -37,7 +38,7 @@ static void print_clear_result(const obd_result_t *result) {
                 break;
         }
     }
-    printf("Summary: %d cleared, %d refused, %d unfinished\n",
+    printf("Summary (ECUs, not DTCs): %d cleared, %d refused, %d unfinished\n",
            cleared, refused, unfinished);
 }
 
@@ -62,9 +63,26 @@ static void do_clear_dtcs(void) {
     }
 }
 
+/* Send one harmless frame (Mode 01 PID 00, "which PIDs do you support?")
+ * so the transceiver output can be checked on a scope. With no other node
+ * on the bus nobody ACKs it, so the chip retransmits it until the send
+ * times out (~50 ms) - plenty of frames to capture. */
+static void do_test_frame(void) {
+    can_frame_t frame = {
+        .id   = OBD_REQUEST_ID,
+        .dlc  = 8,
+        .data = { 0x02, 0x01, 0x00, 0x55, 0x55, 0x55, 0x55, 0x55 },
+    };
+
+    printf("Sending test frame 0x%03X: 02 01 00 55 55 55 55 55\n",
+           (unsigned)frame.id);
+    mcp2515_status_t status = mcp2515_send(&frame);
+    printf("Result: %s\n", mcp2515_status_str(status));
+}
+
 int main(void) {
     stdio_init_all();
-    sleep_ms(2000);   /* Give the USB serial connection time to come up. */
+    sleep_ms(5000);   /* Give the USB serial connection time to come up. */
 
     printf("\n=== Pico 2 OBD-II tool ===\n");
 
@@ -73,15 +91,19 @@ int main(void) {
     mcp2515_status_t status = mcp2515_init();
     if (status != MCP2515_OK) {
         printf("CAN init failed: %s\n", mcp2515_status_str(status));
+        printf("Check wiring and bitrate, then reset the Pico.\n");
         while (true) sleep_ms(1000);
     }
-    printf("CAN ready at 500 kbps. Press 'c' to clear DTCs.\n");
+    printf("CAN ready at 500 kbps. Press 'c' to clear DTCs, "
+           "'t' to send a test frame.\n");
 
     /* Main loop: wait for a keypress (100 ms at a time) and act on it. */
     while (true) {
         int key = getchar_timeout_us(100000);
         if (key == 'c' || key == 'C') {
             do_clear_dtcs();
+        } else if (key == 't' || key == 'T') {
+            do_test_frame();
         }
     }
 }
