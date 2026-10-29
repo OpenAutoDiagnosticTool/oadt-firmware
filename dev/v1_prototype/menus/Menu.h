@@ -2,7 +2,7 @@
 #ifndef MENU_H
 #define MENU_H
 
-#include "Terminal.h"
+#include "terminal/USB_Terminal.h"
 
 // Define menu ID layout
 enum class MenuID {Main, Config, Sensor, DTC};
@@ -12,7 +12,7 @@ public:
     // Base Constructor (All Children NEED id & terminal!)
     Menu(
         MenuID id,
-        Terminal* terminal
+        USB_Terminal* terminal
     ) : 
     id_(id), 
     terminal_(terminal) {};
@@ -23,7 +23,7 @@ public:
 
 protected:
     MenuID id_;
-    Terminal* terminal_;
+    USB_Terminal* terminal_;
 };
 
 #endif

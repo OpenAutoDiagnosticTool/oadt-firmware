@@ -1,33 +1,29 @@
+// Generic C++ Libraries
 #include <stdio.h>
+
+// Pi Pico Libraries
 #include "pico/stdlib.h"
-#include "hardware/spi.h"
 #include "hardware/watchdog.h"
 
-// SPI Defines
-// We are going to use SPI 0, and allocate it to the following GPIO pins
-// Pins can be changed, see the GPIO function select table in the datasheet for information on GPIO assignments
-#define SPI_PORT spi0
-#define PIN_MISO 16
-#define PIN_CS   17
-#define PIN_SCK  18
-#define PIN_MOSI 19
+// Terminal Implementation Header
+#include "terminal/USB_Terminal.h"
+
+// Menu Headers
+#include "menus/ConfigMenu.h"
+#include "menus/DTCMenu.h"
+#include "menus/MainMenu.h"
+#include "menus/SensorMenu.h"
+
+// OBD Parser Header
+#include "obd/OBDParser.h"
 
 int main()
 {
     stdio_init_all();
 
-    // SPI initialisation. This example will use SPI at 1MHz.
-    spi_init(SPI_PORT, 1000*1000);
-    gpio_set_function(PIN_MISO, GPIO_FUNC_SPI);
-    gpio_set_function(PIN_CS,   GPIO_FUNC_SPOI);
-    gpio_set_function(PIN_SCK,  GPIO_FUNC_SPI);
-    gpio_set_function(PIN_MOSI, GPIO_FUNC_SPI);
-    
-    // Chip select is active-low, so we'll initialise it to a driven-high state
-    gpio_set_dir(PIN_CS, GPIO_OUT);
-    gpio_put(PIN_CS, 1);
-    // For more examples of SPI use see https://github.com/raspberrypi/pico-examples/tree/master/spi
-
+    // TODO: Implement main app watchdog implementation
+    // Example code for Raspberry Pi:
+    /*
     // Watchdog example code
     if (watchdog_caused_reboot()) {
         printf("Rebooted by Watchdog!\n");
@@ -45,4 +41,31 @@ int main()
         printf("Hello, world!\n");
         sleep_ms(1000);
     }
+
+    */
+
+    // Instantiate Controller Class (Define Controller Pins Here)
+    MCP2515 controller = MCP2515(
+
+    );
+
+    // Instantiate Terminal Class
+    USB_Terminal terminal = USB_Terminal();
+
+    // Instantiate OBD Parser
+    OBDParser parser = OBDParser();
+
+    // Instantiate Menus
+    MainMenu main = MainMenu(&terminal);
+    ConfigMenu config = ConfigMenu(&terminal, &controller);
+    DTCMenu dtc = DTCMenu(&terminal, &controller, &parser);
+    SensorMenu sensor = SensorMenu(&terminal, &controller, &parser);
+
+    Menu* menus[4] = {&main, &config, &dtc, &sensor};
+
+    // Instantiate App Class
+    OADT_App app = OADT_App(&terminal, &controller, menus, &parser, 4);
+
+    // Initialize and go into main app logic.
+    app.init();
 }

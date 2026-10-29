@@ -2,15 +2,15 @@
 #ifndef CONFIG_MENU_H
 #define CONGIH_MENU_H
 
-#include "Terminal.h"
-#include "CANController.h"
+#include "terminal/USB_Terminal.h"
+#include "can/MCP2515.h"
 #include "Menu.h"
 
 class ConfigMenu : public Menu {
     public:
         // Define Constructor
         ConfigMenu(
-        Terminal* terminal, 
+        USB_Terminal* terminal, 
         MCP2515* controller) : 
         Menu(MenuID::Config, terminal),
         mcp2515(controller) {};

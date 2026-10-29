@@ -1,0 +1,108 @@
+#include "OBDParser.h"
+#include <cstdio>
+#include <stdlib.h>
+#include <cstdint>
+
+int OBDParser::convert_sensor_data(
+    int PID, 
+    int* data, 
+    size_t data_length,
+    char* cb,
+    size_t buf_len) {
+
+    static constexpr uint8_t PID_LEN[201] = {
+        //  0   1   2   3   4   5   6   7   8   9   A   B   C   D   E   F
+        4,  4,  2,  2,  1,  1,  1,  1,  1,  1,  1,  1,  2,  1,  1,  1,   // 0x00
+        2,  1,  1,  1,  2,  2,  2,  2,  2,  2,  2,  2,  1,  1,  1,  2,   // 0x10
+        4,  2,  2,  2,  4,  4,  4,  4,  4,  4,  4,  4,  1,  1,  1,  1,   // 0x20
+        1,  2,  2,  1,  4,  4,  4,  4,  4,  4,  4,  4,  2,  2,  2,  2,   // 0x30
+        4,  4,  2,  2,  2,  1,  1,  1,  1,  1,  1,  1,  1,  2,  2,  4,   // 0x40
+        4,  1,  1,  2,  2,  2,  2,  2,  2,  2,  1,  1,  1,  2,  2,  1,   // 0x50
+        4,  1,  1,  2,  5,  2,  5,  3,  3,  7,  5,  5,  5, 11,  9,  3,   // 0x60
+       10,  6,  5,  5,  5,  7,  7,  5,  9,  9,  7,  7,  9,  1,  1, 13,   // 0x70
+        4, 41, 41,  9,  1, 10,  5,  5, 13, 41, 41,  7, 17,  1,  1,  7,   // 0x80
+        3,  5,  2,  3, 12,  0,  0,  0,  9,  9,  6,  4, 17,  4,  2,  9,   // 0x90
+        4,  9,  2,  9,  4,  4,  4,  4,  4,  4,  0,  0,  0,  0,  0,  0,   // 0xA0
+        0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,   // 0xB0
+        4,  0,  0,  2,  8,  4,  7,  2,  1                                // 0xC0
+    };
+
+    // Return 1, "Invalid Number of Bytes"
+    if (PID_LEN[PID] == 0 || PID_LEN[PID] != data_length) return 1;
+
+    switch(PID) {
+        // 200 SAEJ1979 Standard PID's as part of OBD-II specifications.
+        // Even with AI, verification of data will take a while.
+        // For now, simply do the basic sensor values displayed on the test bench.
+        case 4:
+            // Calculated Engine Load (%)
+            snprintf(cb, buf_len, "%u %%", (data[0] * 100u) / 255u);
+            break;
+        case 5:
+            // Engine coolant temperature (°C)
+            snprintf(cb, buf_len, "%u °C", (data[0] - 40));
+            break;
+        case 11:
+            // Intake manifold absolute pressure (kPa)
+            snprintf(cb, buf_len, "%u kPa", data[0]);
+            break;
+        case 12:
+            // Engine speed (rpm)
+            snprintf(cb, buf_len, "%u RPM", ((data[0] * 256u) + data[1]) / 4);
+            break;
+        case 13:
+            // Vehicle speed (km/hr)
+            snprintf(cb, buf_len, "%u km/hr", data[0]);
+            break;
+        case 14:
+            // Timing advance (degrees)
+            snprintf(cb, buf_len, "%u °", (data[0] / 2) - 64u);
+            break;
+        case 15:
+            // Intake air temperature
+            snprintf(cb, buf_len, "%u °C", data[0] - 40);
+            break;
+        case 16:
+            // Air flow rate from mass air flow sensor
+            snprintf(cb, buf_len, "%u g/s", ((data[0] * 256u) + data[1]) / 100u);
+            break;
+        case 17:
+            // Absolute throttle position (%)
+            snprintf(cb, buf_len, "%u %%", (data[0] * 100u) / 255u);
+            break;
+        default:
+            // PID not supported (SAD)
+            return 2;
+        
+    }
+
+    return 0;
+
+}
+
+int OBDParser::convert_DTC(uint16_t dtc, char buf[5]) {
+    // Convert raw DTC_Data into 5-digit character code (simple)
+    switch(dtc >> 14) {
+        case 0:
+            buf[0] = 'P';
+            break;
+        case 1:
+            buf[0] = 'C';
+            break;
+        case 2:
+            buf[0] = 'B';
+            break;
+        case 3:
+            buf[0] = 'U';
+            break;
+        default:
+            // If this default statement executes, god help you.
+            return 1;
+    }
+
+    buf[1] = itoa((dtc >> 12) & 3);
+    buf[2] = itoa((dtc >> 8) & 0x0F);
+    buf[3] = itoa((dtc >> 4) & 0x0F);
+    buf[4] = itoa(dtc & 0x0F);
+    return 0;
+}

@@ -1,6 +1,6 @@
 #include "ConfigMenu.h"
-#include "Terminal.h"
-#include "MCP2515.h"
+#include "terminal/USB_Terminal.h"
+#include "can/MCP2515.h"
 
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
