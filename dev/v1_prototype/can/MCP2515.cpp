@@ -1,7 +1,5 @@
 #include "MCP2515.h"
 #include "hardware/spi.h"
-#include <set>
-#include <map>
 #include "pico/stdlib.h"
 #include "pico/sync.h"
 #include "hardware/gpio.h"
@@ -69,29 +67,19 @@ int MCP2515::init() {
 int MCP2515::set_mode(int mode) {
     /*
     SUPPORTED MODES
-    1 = Configuration
-    2 = Sleep
-    3 = Normal
-    4 = Listen-Only
-    5 = Loopback
+    0 = Configuration
+    1 = Sleep
+    2 = Normal
+    3 = Listen-Only
+    4 = Loopback
     */
 
-    // Some Modes May be Unsupported Later due to Security Concerns
-    std::map<int, uint8_t> CNF_values = {
-        (1, 0x00),
-        (2, 0x20),
-        (3, 0x40),
-        (4, 0x60),
-        (5, 0x80)
-    };
-
     // Check to see if the mode is supported.
-    if (CNF_values.find(mode) == CNF_values.end()) return 1;
+    if (!(0 <= mode <= 4)) return 1;
 
     // Send BIT MODIFY command to CANCTRL register [7:5] bits
-    return(modify_register(0x0F, 0xE0, CNF_values[mode]));
+    return(modify_register(0x0F, 0xE0, (mode) * 0x20));
 }
-
 
 // Method to BIT Modify Specific Register on Chip
 int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
@@ -118,6 +106,21 @@ int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
     spi_write_blocking(spi_, bit_mod_comm, 4);
 
     return 0;
+}
+
+// Safe baby modify method to prevent modification of excluded registers
+int MCP2515::safe_modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
+    // Returns 0 if register modified successfully
+    // Returns 1 if register modify command fails
+    // Returns 2 if register is in exclusion list
+    
+    // Prevent the user from BIT MODIFYing compatible TXRTSCTRL, BFPCTRL, CANINTF, and EFLG registers
+    static constexpr uint8_t banned_regs[] = {0x0C,0x0D,0x2C,0x2D};
+    for (uint8_t reg : banned_regs) {
+        if (addr == reg) return 2;
+    } 
+    
+    return(bit_modify(addr, mask, value));
 }
 
 // Helper Method to Set CAN Protocol Data Bitrate
@@ -339,6 +342,7 @@ int MCP2515::read_RX_buffer(uint8_t buffer_num, uint8_t data[14]) {
 }
 
 // Method to Read Arbitrary Chip Register
+// No exclusion, open public interface.
 int MCP2515::read_register(uint8_t addr, uint8_t &out) {
     // Check if register valid
     if (addr >= 0x80) return 1;
@@ -371,11 +375,27 @@ int MCP2515::write_register(uint8_t addr, uint8_t value) {
     return 0;
 }
 
-// TODO: Safe baby method for register writing (public interface)
+// Safe baby method for register writing (public interface)
 int MCP2515::safe_write_register(uint8_t addr, uint8_t value) {
-    // Pass register addresses through an exclusion list.
+    // Pass register addresses through an exclusion list before using write_register() method.
+    
+    // Returns '0' if successful
+    // Returns '1' if write_register failed
+    // Returns '2' if register on exclusion list
 
+    // Prevent the user from writing to any TX/RX data registers
+    if (addr > 0x30 && 0x00 < (addr & 0x0F) < 0x0E) {
+        return 2;
+    }
 
+    // Prevent the user to write to TXRTSCTRL, BFPCTRL, CANINTF, and EFLG
+    static constexpr uint8_t banned_regs[] = {0x0C,0x0D,0x2C,0x2D};
+    for (uint8_t reg : banned_regs) {
+        if (addr == reg) return 2;
+    } 
+    
+    // Return output of write_register method.
+    return(write_register(addr, value));
 }
 
 // Method to Reset MCP2515

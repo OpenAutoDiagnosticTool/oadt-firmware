@@ -43,7 +43,7 @@ class MCP2515 {
         int receive(CAN_DFrame &frame);
 
         // Define MCP2515-Specific Public Classes
-        int safe_read_register(uint8_t addr, uint8_t &out);
+        int read_register(uint8_t addr, uint8_t &out);
         int safe_write_register(uint8_t addr, uint8_t value);
         int safe_modify_register(uint8_t addr, uint8_t mask, uint8_t value);
 
@@ -61,7 +61,6 @@ class MCP2515 {
 
         // Define MCP2515-Specific Private Classes
         // These classes do not restrict the input and are used for core functionality.
-        int read_register(uint8_t addr, uint8_t &out);
         int write_register(uint8_t addr, uint8_t value);
         int modify_register(uint8_t addr, uint8_t mask, uint8_t value);
         int rts(uint8_t buffer);

@@ -2,7 +2,7 @@
 
 // String literals used for menu outputs
 // Boot Message
-static constexpr char boot_message[] = 
+static constexpr char boot_msg[] = 
 "Device connnected successfully! Press any key to continue!";
 
 // Main Menu Message
@@ -22,7 +22,7 @@ int MainMenu::enter() {
     // Wait Until the Micro-USB is connected to computer
     stdio_usb_connected();
 
-    terminal_->display((char*)boot_message);
+    terminal_->display((char*)boot_msg);
     
     // Wait for user input to be pressed
     terminal_->wait_key();
@@ -57,11 +57,11 @@ int MainMenu::enter() {
                         break;
                     case 13:
                         // Enter pressed, refresh screen
-                        state = 4;
+                        state = 0;
                         break;
                     case 27:
                         // Esc pressed, go into shutdown screen
-                        state = 5;
+                        state = 4;
                         break;
                     default:
                         // Non-valid input entered, simply refresh screen.
@@ -73,7 +73,7 @@ int MainMenu::enter() {
                 if (config_menu->enter()) {
                     // Config Menu Returned Error
 
-                    // Display error message?
+                    // Display error msg?
                 } else {
                     // Config Menu Returned OK
                 }
@@ -100,20 +100,17 @@ int MainMenu::enter() {
                 state = 0;
                 break;
             case 4:
-                state = 0;
-                break;
-            case 5:
                 // Shutdown Confirmation Menu
                 terminal_->display((char*)shutdown_confirm_msg);                
 
                 char in = terminal_->wait_key();
                 if (in == 13) {
-                    state = 6;
+                    state = 5;
                 } else {
                     state = 0;
                 }
                 break;
-            case 6:
+            case 5:
                 // Shutdown activated;
                 active = false;
                 break;
