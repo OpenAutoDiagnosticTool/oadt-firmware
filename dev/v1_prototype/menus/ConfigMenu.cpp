@@ -23,6 +23,14 @@ static constexpr char bitrate_options_msg[] =
 "[3] 125Kbps"
 "[Esc] Return to Config Menu\n";
 
+static constexpr char bitrate_change_ok_msg[] = 
+"Bitrate was changed successfully!"
+"Press any key to continue";
+
+static constexpr char bitrate_change_fail_msg[] = 
+"Failed to change bitrate."
+"Press any key to continue";
+
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
     // Set MCP2515 Into Configuration Mode
@@ -50,7 +58,8 @@ int ConfigMenu::enter() {
                     case '1':
                         state = 1;
                         break;
-                    case '2'
+                    case '2':
+                        state = 2;
                         break;
                     case '3':
                         break;
@@ -68,22 +77,23 @@ int ConfigMenu::enter() {
                 break;
 
             case 1:
+                // Bitrate Changing Menu
                 terminal_->clear();
 
                 terminal_->display(bitrate_options_msg);
 
                 char input = terminal_->wait_key();
 
-                static constexpr int max_attempts = 3;
+                int status = 2;
                 switch(input) {
                     case '1':
-                        mcp2515->set_bitrate(500000);
+                        status = mcp2515->set_bitrate(500000);
                         break;
                     case '2':
-                        mcp2515->set_bitrate(250000);
+                        status = mcp2515->set_bitrate(250000);
                         break;
                     case '3':
-                        mcp2515->set_bitrate(125000);
+                        status = mcp2515->set_bitrate(125000);
                         break;
                     case 27:
                         state = 0;
@@ -92,8 +102,18 @@ int ConfigMenu::enter() {
                         // Let state machine refresh case 1
                         break;
                 } 
+                if (status == 0) {
+                    // Show Set Bitmode Message OK
+                    terminal_->display(bitrate_change_ok_msg);
+                    terminal_->wait_key();
+                } else if (status == 1) {
+                    // Show Set Bitmode Failed
+                    terminal_->display(bitrate_change_fail_msg);
+                    terminal_->wait_key();
+                }
 
-
+            case 2:
+                // 
             default:
                 // Unknown state has been reached, return error code
                 return 1;
