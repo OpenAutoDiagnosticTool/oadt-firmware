@@ -31,6 +31,26 @@ static constexpr char bitrate_change_fail_msg[] =
 "Failed to change bitrate."
 "Press any key to continue";
 
+static constexpr char manual_reg_write_prompt[] = 
+"Write Values directly to Controller Register"
+"8-Bit Register Address (Ex: 0x0E, 00001100) >>> ";
+
+static constexpr char incorrect_format_msg[] = 
+"Entered register value is not in the correct format!";
+
+static constexpr char invalid_register_msg[] = 
+"Entered register value is not a valid register!"
+"Register address must be from 0x00 to 0xE0!";
+
+static constexpr char banned_register_msg[] = 
+"Entered register value is banned from manual writing!"
+"Banned registers incude:"
+"All data registers TXBnSIDH-TXBnD7, RXBnSIDH-RXBnD7"
+"BFPCTRL, TXRTSCTRL, CANINTF, EFLG";
+
+
+
+
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
     // Set MCP2515 Into Configuration Mode
@@ -62,6 +82,7 @@ int ConfigMenu::enter() {
                         state = 2;
                         break;
                     case '3':
+                        state = 3;
                         break;
                     case '4':
                         break;
@@ -111,9 +132,26 @@ int ConfigMenu::enter() {
                     terminal_->display(bitrate_change_fail_msg);
                     terminal_->wait_key();
                 }
-
+                break;
             case 2:
-                // 
+                // TODO: First create MCP2515 read_mask_filter method to read registers in a block to display.
+                // Do that first, then implement this menu.
+                state = 0;
+                break;
+            case 3:
+                state = 0;
+                // NOT YET IMPLEMENTED
+                /*
+                // Manual Register Write Submenu
+                terminal_->clear();
+
+                terminal_->display(manual_reg_write_prompt);
+                */
+                break;
+            case 4:
+                // NOT YET IMPLEMENTED
+                state = 0;
+                break;
             default:
                 // Unknown state has been reached, return error code
                 return 1;
