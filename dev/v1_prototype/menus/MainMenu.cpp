@@ -1,4 +1,5 @@
 #include "MainMenu.h"
+#include <stdio.h>
 
 // String literals used for menu outputs
 // Boot Message
@@ -11,7 +12,7 @@ static constexpr char main_menu_msg[] =
 "[1] Enter Configuration Menu\n"
 "[2] Enter Sensor Data Menu\n"
 "[3] Enter DTC Handler Menu\n"
-"[Enter] Refresh Main Menu"
+"[Enter] Refresh Main Menu\n"
 "[Esc] Quit Program\n";
 
 // Shutdown Confirmation Message
@@ -20,10 +21,11 @@ static constexpr char shutdown_confirm_msg[] =
 
 int MainMenu::enter() {        
     // Wait Until the Micro-USB is connected to computer
-    stdio_usb_connected();
+    while (!stdio_usb_connected()) sleep_ms(100);
 
-    terminal_->display((char*)boot_msg);
-    
+    // Display boot message once Micro-USB is connected
+    terminal_->display(boot_msg);
+
     // Wait for user input to be pressed
     terminal_->wait_key();
 

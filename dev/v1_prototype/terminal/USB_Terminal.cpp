@@ -54,6 +54,6 @@ int USB_Terminal::wait_line(char buf[33]) {
 
 int USB_Terminal::clear() {
     // Send VT100 clear code to terminal
-    return(display("\33[[2J\r"));
+    return(display("\033[3J\033[2J\033[H"));
 }
 
