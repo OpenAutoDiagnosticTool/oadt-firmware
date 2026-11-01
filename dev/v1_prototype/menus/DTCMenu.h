@@ -10,7 +10,7 @@
 class DTCMenu : public Menu {
     public:
         // Define Constructor
-        DTCMenu(
+        constexpr DTCMenu(
         USB_Terminal* terminal, 
         MCP2515* controller,
         OBDParser* parser) : 

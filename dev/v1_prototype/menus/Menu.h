@@ -10,7 +10,7 @@ enum class MenuID {Main, Config, Sensor, DTC};
 class Menu {
 public:
     // Base Constructor (All Children NEED id & terminal!)
-    Menu(
+    constexpr Menu(
         MenuID id,
         USB_Terminal* terminal
     ) : 

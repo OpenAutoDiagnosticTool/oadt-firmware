@@ -9,7 +9,7 @@
 class SensorMenu : public Menu {
     public:
         // Define Constructor
-        SensorMenu(
+        constexpr SensorMenu(
         USB_Terminal* terminal, 
         MCP2515* controller,
         OBDParser* parser) : 

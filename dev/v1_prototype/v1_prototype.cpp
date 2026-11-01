@@ -3,69 +3,56 @@
 
 // Pi Pico Libraries
 #include "pico/stdlib.h"
-#include "hardware/watchdog.h"
 
-// Terminal Implementation Header
+// Custom Class Headers
+#include "MCP2515.h"
 #include "terminal/USB_Terminal.h"
-
-// Menu Headers
+#include "obd/OBDParser.h"
 #include "menus/ConfigMenu.h"
 #include "menus/DTCMenu.h"
 #include "menus/MainMenu.h"
 #include "menus/SensorMenu.h"
 
-// OBD Parser Header
-#include "obd/OBDParser.h"
+// Define Hardware Pin Wiring
+#define SPI_PORT 0
+#define RESET_PIN 1
+#define CS_PIN 2
+#define MISO_PIN 6
+#define MOSI_PIN 5
+#define SCK_PIN 9
+#define INT_PIN 7
+    
+// Statically Initialize Controller Class (Define Controller Pins Here)
+constinit MCP2515 controller{
+    SPI_PORT, RESET_PIN, CS_PIN, MISO_PIN,
+    MOSI_PIN, SCK_PIN, INT_PIN
+};
+
+// Statically Initialize Terminal Class
+constinit USB_Terminal terminal{};
+
+// Statically Initialize OBD Parser
+constinit OBDParser parser{};
+
+// Statically Initialize All Menus
+constinit ConfigMenu config_menu{&terminal, &controller};
+constinit SensorMenu sensor_menu{&terminal, &controller, &parser};
+constinit DTCMenu dtc_menu{&terminal, &controller, &parser};
+constinit MainMenu main_menu{&terminal, &config_menu, &sensor_menu, &dtc_menu};
 
 int main()
 {
     stdio_init_all();
 
-    // TODO: Implement main app watchdog implementation
-    // Example code for Raspberry Pi:
-    /*
-    // Watchdog example code
-    if (watchdog_caused_reboot()) {
-        printf("Rebooted by Watchdog!\n");
-        // Whatever action you may take if a watchdog caused a reboot
-    }
-    
-    // Enable the watchdog, requiring the watchdog to be updated every 100ms or the chip will reboot
-    // second arg is pause on debug which means the watchdog will pause when stepping through code
-    watchdog_enable(100, 1);
-    
-    // You need to call this function at least more often than the 100ms in the enable call to prevent a reboot
-    watchdog_update();
-
+    // Main App Loop (init() -> run menus -> init() -> ...)
     while (true) {
-        printf("Hello, world!\n");
-        sleep_ms(1000);
+        // Initialize Controller
+        controller.init();
+
+        // Initialize Terminal
+        terminal.init();
+
+        // Enter into entrypoint (main menu)
+        main_menu.enter();
     }
-
-    */
-
-    // Instantiate Controller Class (Define Controller Pins Here)
-    MCP2515 controller = MCP2515(
-
-    );
-
-    // Instantiate Terminal Class
-    USB_Terminal terminal = USB_Terminal();
-
-    // Instantiate OBD Parser
-    OBDParser parser = OBDParser();
-
-    // Instantiate Menus
-    MainMenu main = MainMenu(&terminal);
-    ConfigMenu config = ConfigMenu(&terminal, &controller);
-    DTCMenu dtc = DTCMenu(&terminal, &controller, &parser);
-    SensorMenu sensor = SensorMenu(&terminal, &controller, &parser);
-
-    Menu* menus[4] = {&main, &config, &dtc, &sensor};
-
-    // Instantiate App Class
-    OADT_App app = OADT_App(&terminal, &controller, menus, &parser, 4);
-
-    // Initialize and go into main app logic.
-    app.init();
 }

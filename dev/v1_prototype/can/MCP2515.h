@@ -13,7 +13,7 @@
 class MCP2515 {
     public:
         // Define MCP2515-Specific Input Pins in Constructor
-        MCP2515(
+        constexpr MCP2515(
             int SPI_PORT,
             int RESET_PIN,
             int CS_PIN,

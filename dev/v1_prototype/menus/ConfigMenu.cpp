@@ -54,7 +54,7 @@ static constexpr char banned_register_msg[] =
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
     // Set MCP2515 Into Configuration Mode
-    if (mcp2515->set_mode(1)) {
+    if (mcp2515->set_mode(0)) {
         // Mode Setting Failed, Display Configuration Error
         terminal_->display((char*)config_mode_fail_msg);
 

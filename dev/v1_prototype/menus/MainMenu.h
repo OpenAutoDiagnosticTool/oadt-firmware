@@ -12,7 +12,7 @@
 class MainMenu : public Menu {
     public:
         // Define Constructor
-        MainMenu(
+        constexpr MainMenu(
         USB_Terminal* terminal,
         ConfigMenu* config_menu,
         DTCMenu* dtc_menu,

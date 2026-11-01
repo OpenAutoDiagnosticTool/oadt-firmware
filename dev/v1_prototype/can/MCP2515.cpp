@@ -63,17 +63,14 @@ int MCP2515::init() {
     modify_register(0x60, 0x64, 0x60);
 }
 
-// Helper Method to change the configuration mode of the chip
+/*Helper Method to change the operation mode of the chip 
+0 = Configuration
+1 = Sleep
+2 = Normal
+3 = Listen-Only
+4 = Loopback
+*/
 int MCP2515::set_mode(int mode) {
-    /*
-    SUPPORTED MODES
-    0 = Configuration
-    1 = Sleep
-    2 = Normal
-    3 = Listen-Only
-    4 = Loopback
-    */
-
     // Check to see if the mode is supported.
     if (!(0 <= mode <= 4)) return 1;
 
