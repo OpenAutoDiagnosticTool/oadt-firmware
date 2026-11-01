@@ -125,6 +125,7 @@ int MCP2515::safe_modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
 
 // Helper Method to Set CAN Protocol Data Bitrate
 int MCP2515::set_bitrate(int bitrate) {
+    static constexpr int max_attempts = 3;
     // First, check if requested bit rate is valid.
     // This is found with maximum BRP division supported with MCP2515.
     // Max BRP is 64x, so at most 64x smaller bitrate can be supported.
@@ -138,8 +139,24 @@ int MCP2515::set_bitrate(int bitrate) {
     // Calculate BRP
     uint8_t BRP = (osc_freq_ / bitrate) - 1;
 
-    // Send bit modify command to CNF1 to update BRP
-    return(modify_register(0x2A, 0x3F, BRP));
+    // Send bit modify command to CNF1 to update BRP, then use register read to check if successful
+    // Must complete successful write within certain number of attempts
+    for (int attempts = 0; attempts < max_attempts; attempts++) {
+        // First, ensure that modify_register command was successful
+        if(modify_register(0x2A, 0x3F, BRP)) continue;
+
+        // Read BRP register and ensure validity of BRP bits
+        uint8_t reg_value = 0;
+
+        // Check if reading register was successful
+        if (read_register(0x2A, &reg_value)) continue;
+
+        // Return successful (0) if BRP values are correct, otherwise continue
+        if ((reg_value & 0x3F) == BRP) return 0;
+    }
+    
+    // Maximum number of attempts reached, failed to set bitrate.
+    return 1;
 }
 
 // Method to Send Arbitrary CAN Dataframe Messages

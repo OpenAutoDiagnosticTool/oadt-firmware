@@ -16,7 +16,12 @@ static constexpr char config_menu_msg[] =
 "[3] Manually Write to MCP2515 Register"
 "[4] Manually Read value of MCP2515 Register"; 
 
-
+static constexpr char bitrate_options_msg[] =
+"\nBITRATE OPTIONS (Press Number to Select Corresponding Bitrate):"
+"[1] 500Kbps"
+"[2] 250Kbps"
+"[3] 125Kbps"
+"[Esc] Return to Config Menu\n";
 
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
@@ -46,13 +51,10 @@ int ConfigMenu::enter() {
                         state = 1;
                         break;
                     case '2'
-                        state = 2;
                         break;
                     case '3':
-                        state = 3;
                         break;
                     case '4':
-                        state = 4;
                         break;
                     case 27:
                         // Escape key pressed, return to main menu
@@ -66,7 +68,32 @@ int ConfigMenu::enter() {
                 break;
 
             case 1:
-                // 
+                terminal_->clear();
+
+                terminal_->display(bitrate_options_msg);
+
+                char input = terminal_->wait_key();
+
+                static constexpr int max_attempts = 3;
+                switch(input) {
+                    case '1':
+                        mcp2515->set_bitrate(500000);
+                        break;
+                    case '2':
+                        mcp2515->set_bitrate(250000);
+                        break;
+                    case '3':
+                        mcp2515->set_bitrate(125000);
+                        break;
+                    case 27:
+                        state = 0;
+                        break;
+                    default:
+                        // Let state machine refresh case 1
+                        break;
+                } 
+
+
             default:
                 // Unknown state has been reached, return error code
                 return 1;
