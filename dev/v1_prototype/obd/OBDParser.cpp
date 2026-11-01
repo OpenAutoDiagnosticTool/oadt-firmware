@@ -6,9 +6,9 @@
 int OBDParser::convert_sensor_data(
     int PID, 
     int* data, 
-    size_t data_length,
+    int data_length,
     char* cb,
-    size_t buf_len) {
+    int buf_len) {
 
     static constexpr uint8_t PID_LEN[201] = {
         //  0   1   2   3   4   5   6   7   8   9   A   B   C   D   E   F

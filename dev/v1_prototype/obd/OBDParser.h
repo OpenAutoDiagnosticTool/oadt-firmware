@@ -2,6 +2,8 @@
 #ifndef OBD_PARSER_H
 #define OBD_PARSER_H
 
+#include <stdint.h>
+
 // Simple Parser Class to Handle
 class OBDParser {
     public:
@@ -9,9 +11,9 @@ class OBDParser {
         int convert_sensor_data(
             int PID, 
             int* data, 
-            size_t data_length,
+            int data_length,
             char* cb,
-            size_t buf_len
+            int buf_len
         );
 
         // Support for converting raw DTC bytes into character codes

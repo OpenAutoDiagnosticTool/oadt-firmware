@@ -1,13 +1,13 @@
 #include "USB_Terminal.h"
+#include "pico/stdio.h"
 #include <stdio.h>
 
-int USB_Terminal::init() {
-    stdio_init_all();  
+int USB_Terminal::init() { 
     stdio_flush();
     return 0;
 }
 
-int USB_Terminal::display(char* text) {
+int USB_Terminal::display(const char* text) {
     // Check if char pointer exists and is valid
     if (text == nullptr) return 1;
     if (*text == '\0') return 1;

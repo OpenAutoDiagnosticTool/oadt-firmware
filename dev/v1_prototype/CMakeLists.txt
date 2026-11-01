@@ -35,7 +35,14 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(v1_prototype v1_prototype.cpp )
+add_executable(v1_prototype 
+v1_prototype.cpp 
+can/MCP2515.cpp
+terminal/USB_Terminal.cpp
+menus/MainMenu.cpp
+menus/ConfigMenu.cpp
+menus/SensorMenu.cpp
+menus/DTCMenu.cpp)
 
 pico_set_program_name(v1_prototype "v1_prototype")
 pico_set_program_version(v1_prototype "0.1")

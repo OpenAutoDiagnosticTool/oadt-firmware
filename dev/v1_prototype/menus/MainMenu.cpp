@@ -35,6 +35,8 @@ int MainMenu::enter() {
 
     uint8_t state = 0;
     bool active = true;
+    char input;
+
     // Main state machine loop, needs to be broken out of w/break statement
     while (active) {
         switch(state) {
@@ -44,37 +46,31 @@ int MainMenu::enter() {
                 terminal_->display((char*)main_menu_msg);
 
                 // Wait for user input, determine next state based off of this
-                char input = terminal_->wait_key();
+                input = terminal_->wait_key();
                 switch(input) {
-                    case '1' {
+                    case '1':
                         state = 1;
                         break;
-                    }
-                    case '2' {
+                    case '2':
                         state = 2;
                         break;
-                    }
-                    case '3'{
+                    case '3':
                         state = 3;
                         break;
-                    }
-                    case 13 {
+                    case 13:
                         // Enter pressed, refresh screen
                         state = 0;
                         break;
-                    }
-                    case 27 {
+                    case 27:
                         // Esc pressed, go into shutdown screen
                         state = 4;
                         break;
-                    }
-                    default {
+                    default:
                         // Non-valid input entered, simply refresh screen.
                         break;
-                    }
                 }
                 break;
-            case 1 {
+            case 1:
                 // Go into config menu
                 if (config_menu->enter()) {
                     // Config Menu Returned Error
@@ -86,8 +82,7 @@ int MainMenu::enter() {
 
                 state = 0;
                 break;
-            }
-            case 2 {
+            case 2:
                 if (sensor_menu->enter()) {
                     // Sensor menu returned error
                 } else {
@@ -96,8 +91,7 @@ int MainMenu::enter() {
 
                 state = 0;
                 break;
-            }
-            case 3 {
+            case 3:
                 if (dtc_menu->enter()) {
                     // DTC menu returned error
                 } else {
@@ -107,28 +101,24 @@ int MainMenu::enter() {
 
                 state = 0;
                 break;
-            }
-            case 4 {
+            case 4:
                 // Shutdown Confirmation Menu
                 terminal_->display((char*)shutdown_confirm_msg);                
 
-                char in = terminal_->wait_key();
-                if (in == 13) {
+                input = terminal_->wait_key();
+                if (input == 13) {
                     state = 5;
                 } else {
                     state = 0;
                 }
                 break;
-            }
-            case 5 {
+            case 5:
                 // Shutdown activated;
                 active = false;
                 break;
-            }
-            default {
+            default:
                 // Unknown state machine state reached, error code returned.
                 return 1;
-            }
         }
     }
 

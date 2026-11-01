@@ -18,7 +18,7 @@ class DTCMenu : public Menu {
         controller_(controller),
         parser_(parser) {};
 
-        int enter() override {};
+        int enter() override;
 
     private:
         MCP2515* controller_;

@@ -22,7 +22,7 @@ class MainMenu : public Menu {
         dtc_menu(dtc_menu),
         sensor_menu(sensor_menu) {};
 
-        int enter() override {};
+        int enter() override;
 
     private:
         ConfigMenu* config_menu;

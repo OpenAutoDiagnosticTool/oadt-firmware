@@ -10,7 +10,9 @@ int MCP2515::init() {
     // Filter Out Possible Pin Definitions To See if Valid
 
     // Define Spi Type
-    spi_ = (SPI_PORT_) ? spi0 : spi1;
+    spi_ = (SPI_PORT_ == 0) ? spi0 : spi1;
+
+    instance_ = this;
 
     // Initialize SPI Communication
     spi_init(spi_, 10 * 1000000);
@@ -22,8 +24,6 @@ int MCP2515::init() {
 
     gpio_init(INT_PIN_);
     gpio_set_dir(INT_PIN_, GPIO_IN);
-
-    gpio_init(INT_PIN_, GPIO_FUNC_SIO);
 
     // Setup MUXed SPI Pins
     gpio_set_function(SO_PIN_, GPIO_FUNC_SPI);
@@ -42,7 +42,7 @@ int MCP2515::init() {
     sem_init(&rx1_sem, 0, 1);
 
     // Initialize Interrupt Function with INT pin
-    gpio_set_irq_enabled_with_callback(INT_PIN_, GPIO_IRQ_EDGE_FALL, true, &interrupt_handler);
+    gpio_set_irq_enabled_with_callback(INT_PIN_, GPIO_IRQ_EDGE_FALL, true, &MCP2515::interrupt_handler);
 
     // Configure Interrupt Enable Register
     // Enable TX0 buffer and Message Error interrupts
@@ -61,6 +61,8 @@ int MCP2515::init() {
     // Additionally, disable RX0 -> RX1 rollover
     // This means that ALL bus traffic will go & wait through RX1!
     modify_register(0x60, 0x64, 0x60);
+
+    return 0;
 }
 
 /*Helper Method to change the operation mode of the chip 
@@ -117,7 +119,7 @@ int MCP2515::safe_modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
         if (addr == reg) return 2;
     } 
     
-    return(bit_modify(addr, mask, value));
+    return(modify_register(addr, mask, value));
 }
 
 // Helper Method to Set CAN Protocol Data Bitrate
@@ -146,7 +148,7 @@ int MCP2515::set_bitrate(int bitrate) {
         uint8_t reg_value = 0;
 
         // Check if reading register was successful
-        if (read_register(0x2A, &reg_value)) continue;
+        if (read_register(0x2A, reg_value)) continue;
 
         // Return successful (0) if BRP values are correct, otherwise continue
         if ((reg_value & 0x3F) == BRP) return 0;
@@ -229,7 +231,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
             uint8_t txb = 0x00;
 
             // Return 1 if register read failed
-            if (read_register(0x30, &txb)) return 1;
+            if (read_register(0x30, txb)) return 1;
 
             if (txb & 0x10 == 0x00) {
                 // No Transmission Error, Return
@@ -269,7 +271,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
     uint8_t interrupts;
     bool stale_data = false;
     
-    if (read_register(0x2C, &interrupts)) return 1;
+    if (read_register(0x2C, interrupts)) return 1;
 
     if (interrupts & 0x01 == 0x01) {
         // Stale data is being kept on receive buffer, need to read.
@@ -283,7 +285,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
         // the CANINTE register to include RX interrupts, an RX message came in!
 
         // Suspiciously read receive flag again to mitigate this possible race condition.
-        if(read_register(0x2C, &interrupts)) {
+        if(read_register(0x2C, interrupts)) {
             modify_register(0x2B, 0x01, 0x00);
             return 1;
         }
@@ -427,15 +429,15 @@ void MCP2515::shutdown() {
 // Dedicted INT pin interrupt handler allows asynchronous communication
 // Need to handle ALL interrupt flags since interrupt flags don't clear until
 // all interrupt flags manually cleared with microcontroller.
-void MCP2515::interrupt_handler(uint8_t gpio, uint32_t events) {
+void MCP2515::handle_interrupt(uint gpio, uint32_t events) {
     uint8_t interrupt_flags;
     uint8_t enabled_interrupts;
     
     // First, Send Read Command to see what flag bits are active
-    read_register(0x2C, &interrupt_return);
+    read_register(0x2C, interrupt_flags);
 
     // Then, Send Read Command to see what interrupts are enabled
-    read_register(0x2B, &enabled_interrupts);
+    read_register(0x2B, enabled_interrupts);
 
     // The interrupts that need to be cleared are the AND of the two registers
 
@@ -466,4 +468,10 @@ void MCP2515::interrupt_handler(uint8_t gpio, uint32_t events) {
 
     // The interrupts that need to be cleared are the AND of the flag & enable registers
     modify_register(0x2C, active_bits, 0x00);
-}
+}    
+
+
+void MCP2515::interrupt_handler(uint gpio, uint32_t events) {
+    if (!instance_) return;
+    instance_->handle_interrupt(gpio, events);
+}    

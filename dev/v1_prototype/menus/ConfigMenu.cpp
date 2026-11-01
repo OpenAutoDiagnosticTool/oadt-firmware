@@ -56,7 +56,7 @@ int ConfigMenu::enter() {
     // Set MCP2515 Into Configuration Mode
     if (mcp2515->set_mode(0)) {
         // Mode Setting Failed, Display Configuration Error
-        terminal_->display((char*)config_mode_fail_msg);
+        terminal_->display(config_mode_fail_msg);
 
         terminal_->wait_key();
         return 1;
@@ -64,6 +64,8 @@ int ConfigMenu::enter() {
 
     bool active = true;
     int state = 0;
+    char input;
+    int status;
     
     // Main Loop
     while (active) {
@@ -73,7 +75,7 @@ int ConfigMenu::enter() {
                 terminal_->clear();
                 terminal_->display(config_menu_msg);
 
-                char input = terminal_->wait_key();
+                input = terminal_->wait_key();
                 switch(input) {
                     case '1':
                         state = 1;
@@ -103,9 +105,9 @@ int ConfigMenu::enter() {
 
                 terminal_->display(bitrate_options_msg);
 
-                char input = terminal_->wait_key();
+                input = terminal_->wait_key();
 
-                int status = 2;
+                status = 2;
                 switch(input) {
                     case '1':
                         status = mcp2515->set_bitrate(500000);

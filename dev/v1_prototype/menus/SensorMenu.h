@@ -3,6 +3,7 @@
 #define SENSOR_DATA_MENU_H
 
 #include "terminal/USB_Terminal.h"
+#include "obd/OBDParser.h"
 #include "can/MCP2515.h"
 #include "Menu.h"
 
@@ -16,7 +17,7 @@ class SensorMenu : public Menu {
         Menu(MenuID::Config, terminal),
         mcp2515(controller) {};
 
-        int enter() override {};
+        int enter() override;
 
     private:
         MCP2515* mcp2515;

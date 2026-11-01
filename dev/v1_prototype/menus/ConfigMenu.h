@@ -15,7 +15,7 @@ class ConfigMenu : public Menu {
         Menu(MenuID::Config, terminal),
         mcp2515(controller) {};
 
-        int enter() override {};
+        int enter() override;
 
     private:
         MCP2515* mcp2515;

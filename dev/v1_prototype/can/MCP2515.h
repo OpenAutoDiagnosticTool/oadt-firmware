@@ -35,7 +35,7 @@ class MCP2515 {
         osc_freq_(osc_freq) {};
 
         // Define Chip Initialization Sequence
-        int init() {};
+        int init();
 
         // Define Required Overwritten Implementations for Interface 
         int set_bitrate(int bitrate);
@@ -57,7 +57,10 @@ class MCP2515 {
 
     private:
         // Semaphore interrupt function. Used for timeout & async operations.
-        void interrupt_handler(uint8_t gpio, uint32_t events);
+        static void interrupt_handler(uint gpio, uint32_t events);
+        inline static MCP2515* instance_ = nullptr;
+
+        void handle_interrupt(uint gpio, uint32_t events);
 
         // Define MCP2515-Specific Private Classes
         // These classes do not restrict the input and are used for core functionality.
