@@ -7,7 +7,7 @@
 #include "pico/sync.h"
 #include "hardware/gpio.h"
 #include "CANFrame.h"
-#include <spi.h>
+#include "hardware/spi.h"
 
 // Derived MCP2515 Implementation of CANController
 class MCP2515 {
@@ -75,12 +75,12 @@ class MCP2515 {
         uint INT_PIN_;
         uint bitrate_;
         uint osc_freq_;
-        spi_inst_t* spi_;        
-        semaphore_t rx0_sem;
-        semaphore_t rx1_sem;
-        semaphore_t tx0_sem;
-        semaphore_t tx1_sem;
-        semaphore_t tx2_sem;
+        spi_inst_t* spi_ = nullptr;        
+        semaphore_t rx0_sem{};
+        semaphore_t rx1_sem{};
+        semaphore_t tx0_sem{};
+        semaphore_t tx1_sem{};
+        semaphore_t tx2_sem{};
 
 };
 

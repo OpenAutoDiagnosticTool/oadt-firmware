@@ -5,7 +5,7 @@
 #include "pico/stdlib.h"
 
 // Custom Class Headers
-#include "MCP2515.h"
+#include "can/MCP2515.h"
 #include "terminal/USB_Terminal.h"
 #include "obd/OBDParser.h"
 #include "menus/ConfigMenu.h"
@@ -21,7 +21,7 @@
 #define MOSI_PIN 5
 #define SCK_PIN 9
 #define INT_PIN 7
-    
+
 // Statically Initialize Controller Class (Define Controller Pins Here)
 constinit MCP2515 controller{
     SPI_PORT, RESET_PIN, CS_PIN, MISO_PIN,
@@ -42,6 +42,11 @@ constinit MainMenu main_menu{&terminal, &config_menu, &sensor_menu, &dtc_menu};
 
 int main()
 {
+    // Enable on-board LED when booted
+    gpio_init(PICO_DEFAULT_LED_PIN);
+    gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
+    gpio_put(PICO_DEFAULT_LED_PIN, 1);
+
     stdio_init_all();
 
     // Main App Loop (init() -> run menus -> init() -> ...)

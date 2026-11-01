@@ -1,6 +1,6 @@
 // Header Guards
 #ifndef CONFIG_MENU_H
-#define CONGIH_MENU_H
+#define CONFIG_MENU_H
 
 #include "terminal/USB_Terminal.h"
 #include "can/MCP2515.h"

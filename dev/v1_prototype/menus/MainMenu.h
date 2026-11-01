@@ -15,14 +15,16 @@ class MainMenu : public Menu {
         constexpr MainMenu(
         USB_Terminal* terminal,
         ConfigMenu* config_menu,
-        DTCMenu* dtc_menu,
-        SensorMenu* sensor_menu) 
-        : Menu(MenuID::Main, terminal) {};
+        SensorMenu* sensor_menu,
+        DTCMenu* dtc_menu) 
+        : Menu(MenuID::Main, terminal),
+        config_menu(config_menu),
+        dtc_menu(dtc_menu),
+        sensor_menu(sensor_menu) {};
 
         int enter() override {};
 
     private:
-        MCP2515* mcp2515;
         ConfigMenu* config_menu;
         DTCMenu* dtc_menu;
         SensorMenu* sensor_menu;
