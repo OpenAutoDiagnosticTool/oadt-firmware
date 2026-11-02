@@ -1,6 +1,7 @@
 #include "USB_Terminal.h"
 #include "pico/stdio.h"
 #include <stdio.h>
+#include <cstdint>
 
 int USB_Terminal::init() { 
     stdio_flush();
@@ -25,11 +26,13 @@ char USB_Terminal::wait_key() {
 
 // Filters for alphanumeric 
 int USB_Terminal::wait_line(char buf[33]) {
+    int in;
+    do {
+        in = getchar();
+    } while (in == '\n' || in == '\r');
+
     // Simple Method, echo letters onto terminal until "Enter" entered or max letters entered
     for (int n  = 0; n < 32; n++) {
-        // Get input
-        int in = getchar();
-        
         // Check if input is "Enter" key
         if (in == 0x0D) {
             buf[n] = '\0';
@@ -46,10 +49,79 @@ int USB_Terminal::wait_line(char buf[33]) {
         } else {
             continue;
         }
+        
+        int in = getchar();
     }
 
     // Somehow, the loop returned here - fail condition.
     return 1;
+}
+
+// Single-Byte Input Parsing
+int USB_Terminal::wait_byte(uint8_t &user_input) {
+    constexpr size_t MAX_LEN = 16;
+    char buf[MAX_LEN];
+    size_t len = 0;
+    bool bad = false;
+    int c;
+
+    // Skip leading line endings (also swallows the leftover '\n' of a CRLF pair)
+    do {
+        c = getchar();
+    } while (c == '\n' || c == '\r');
+
+    // Read the rest of the line; keep draining even if it's too long
+    while (c != '\n' && c != '\r') {
+        if (c == EOF) { bad = true; break; }
+        if (len < MAX_LEN) buf[len++] = static_cast<char>(c);
+        else bad = true;
+        c = getchar();
+    }
+
+    if (bad || len == 0) return 1;
+
+    // Hex: hxx
+    if (buf[0] == 'h') {
+        if (len != 3) return 1;
+
+        uint8_t val = 0;
+        for (size_t i = 1; i < 3; i++) {
+            char ch = buf[i];
+            uint8_t nibble;
+
+            if (ch >= '0' && ch <= '9')      nibble = ch - '0';
+            else if (ch >= 'a' && ch <= 'f') nibble = ch - 'a' + 10;
+            else if (ch >= 'A' && ch <= 'F') nibble = ch - 'A' + 10;
+            else return 1;
+
+            val = (uint8_t)((val << 4) | nibble);
+        }
+        user_input = val;
+        return 0;
+    }
+
+    // Binary: bxxxxxxxx
+    if (buf[0] == 'b') {
+        if (len != 9) return 1;
+
+        uint8_t val = 0;
+        for (size_t i = 1; i < 9; i++) {
+            if (buf[i] != '0' && buf[i] != '1') return 1;
+            val = (uint8_t)((val << 1) | (buf[i] - '0'));
+        }
+        user_input = val;
+        return 0;
+    }
+
+    // Decimal: 0-127
+    int val = 0;
+    for (size_t i = 0; i < len; i++) {
+        if (buf[i] < '0' || buf[i] > '9') return 1;
+        val = val * 10 + (buf[i] - '0');
+        if (val > 127) return 1;
+    }
+    user_input = (uint8_t) val;
+    return 0;
 }
 
 int USB_Terminal::clear() {

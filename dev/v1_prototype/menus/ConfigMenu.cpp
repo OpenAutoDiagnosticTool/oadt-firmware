@@ -143,12 +143,12 @@ int ConfigMenu::enter() {
             case 3:
                 state = 0;
                 // NOT YET IMPLEMENTED
-                /*
                 // Manual Register Write Submenu
                 terminal_->clear();
 
                 terminal_->display(manual_reg_write_prompt);
-                */
+                
+                
                 break;
             case 4:
                 // NOT YET IMPLEMENTED
