@@ -1,55 +1,58 @@
 #include "ConfigMenu.h"
 #include "terminal/USB_Terminal.h"
 #include "can/MCP2515.h"
+#include <stdint.h>
 
 // String literals used for menu outputs
 static constexpr char config_mode_fail_msg[] =
-"MCP2515 Chip failed to go into configuration mode!"
-"Check hardware wiring!"
+"MCP2515 Chip failed to go into configuration mode!\n"
+"Check hardware wiring!\n"
 "\nPRESS ANY KEY TO RETURN TO MAIN MENU"; 
 
 static constexpr char config_menu_msg[] =
 "CONFIGURATION MENU\n"
 "Input one of these keys to choose an option:\n"
-"[1] Change the CAN Controller Bitrate"
-"[2] Read Mask/Filter Registers"
-"[3] Manually Write to MCP2515 Register"
-"[4] Manually Read value of MCP2515 Register"; 
+"[1] Change the CAN Controller Bitrate\n"
+"[2] Read Mask/Filter Registers\n"
+"[3] Manually Write to MCP2515 Register\n"
+"[4] Manually Read value of MCP2515 Register\n"; 
 
 static constexpr char bitrate_options_msg[] =
-"\nBITRATE OPTIONS (Press Number to Select Corresponding Bitrate):"
-"[1] 500Kbps"
-"[2] 250Kbps"
-"[3] 125Kbps"
-"[Esc] Return to Config Menu\n";
+"BITRATE OPTIONS\n"
+"(Press Number to Select Corresponding Bitrate):\n"
+"[1] 500Kbps\n"
+"[2] 250Kbps\n"
+"[3] 125Kbps\n"
+"[Esc] Return to Config Menu\n\n";
 
 static constexpr char bitrate_change_ok_msg[] = 
-"Bitrate was changed successfully!"
+"Bitrate was changed successfully!\n"
 "Press any key to continue";
 
 static constexpr char bitrate_change_fail_msg[] = 
-"Failed to change bitrate."
+"Failed to change bitrate.\n"
 "Press any key to continue";
 
 static constexpr char manual_reg_write_prompt[] = 
-"Write Values directly to Controller Register"
+"Write Values directly to Controller Register\n"
 "8-Bit Register Address (Ex: 0x0E, 00001100) >>> ";
 
 static constexpr char incorrect_format_msg[] = 
 "Entered register value is not in the correct format!";
 
 static constexpr char invalid_register_msg[] = 
-"Entered register value is not a valid register!"
+"Entered register value is not a valid register!\n"
 "Register address must be from 0x00 to 0xE0!";
 
 static constexpr char banned_register_msg[] = 
-"Entered register value is banned from manual writing!"
-"Banned registers incude:"
-"All data registers TXBnSIDH-TXBnD7, RXBnSIDH-RXBnD7"
-"BFPCTRL, TXRTSCTRL, CANINTF, EFLG";
+"Entered register value is banned from manual writing!\n"
+"Banned registers incude:\n"
+"All data registers TXBnSIDH-TXBnD7, RXBnSIDH-RXBnD7\n"
+"BFPCTRL, TXRTSCTRL, CANINTF, EFLG\n";
 
-
-
+static constexpr char manual_reg_read_prompt[] = 
+"Read Values directly from Controller Register\n"
+"8-Bit Register Address (Ex: 0x0E, 00001100) >>> ";
 
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
@@ -65,7 +68,9 @@ int ConfigMenu::enter() {
     bool active = true;
     int state = 0;
     char input;
+    char input_line[32];
     int status;
+    char* end;
     
     // Main Loop
     while (active) {
@@ -145,14 +150,24 @@ int ConfigMenu::enter() {
                 // NOT YET IMPLEMENTED
                 // Manual Register Write Submenu
                 terminal_->clear();
-
                 terminal_->display(manual_reg_write_prompt);
+<<<<<<< Updated upstream
                 
                 
+=======
+
+>>>>>>> Stashed changes
                 break;
             case 4:
                 // NOT YET IMPLEMENTED
-                state = 0;
+
+                // Manual Register Read Submenu
+                terminal_->clear();
+                terminal_->display(manual_reg_read_prompt);
+
+                terminal_->wait_unsigned_int(input_line);
+                long v = strtol();
+
                 break;
             default:
                 // Unknown state has been reached, return error code

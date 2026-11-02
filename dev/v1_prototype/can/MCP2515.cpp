@@ -4,6 +4,8 @@
 #include "pico/sync.h"
 #include "hardware/gpio.h"
 
+#include <stdio.h>
+
 // Method to Initialize the MCP2515 Chip
 int MCP2515::init() {
     // TODO
@@ -29,7 +31,10 @@ int MCP2515::init() {
     gpio_set_function(SO_PIN_, GPIO_FUNC_SPI);
     gpio_set_function(SI_PIN_,  GPIO_FUNC_SPI);
     gpio_set_function(SCK_PIN_, GPIO_FUNC_SPI);
-    gpio_set_function(CS_PIN_, GPIO_FUNC_SPI);
+  
+    gpio_init(CS_PIN_);
+    gpio_set_dir(CS_PIN_, GPIO_OUT);
+    gpio_put(CS_PIN_, 1);   // idle high
 
     // Reset Chip
     reset();
@@ -63,6 +68,17 @@ int MCP2515::init() {
     modify_register(0x60, 0x64, 0x60);
 
     return 0;
+
+    uint8_t tx[3] = {0x03, 0x0E, 0x00};   // READ, address, dummy byte
+    uint8_t rx[3] = {0};
+
+    while (true) {
+        gpio_put(CS_PIN_, 0);
+        spi_write_read_blocking(spi_, tx, rx, 3);
+        gpio_put(CS_PIN_, 1);
+
+        printf("CANSTAT = 0x%02X\n", rx[2]);
+    }
 }
 
 /*Helper Method to change the operation mode of the chip 
@@ -101,8 +117,10 @@ int MCP2515::modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
     // Create SPI Instruction
     uint8_t bit_mod_comm[4] = {0x05, addr, mask, value};
 
+    gpio_put(CS_PIN_, 0);
     // Send Bit Modify Instruction to MCP2515 Chip
     spi_write_blocking(spi_, bit_mod_comm, 4);
+    gpio_put(CS_PIN_, 1);
 
     return 0;
 }
@@ -209,7 +227,9 @@ int MCP2515::transmit(CAN_DFrame frame) {
     }
 
     // Transmit LOAD TX BUFFER command over SPI
+    gpio_put(CS_PIN_, 0);
     spi_write_blocking(spi_, transmit_cmd, 6+frame.DLC);
+    gpio_put(CS_PIN_, 1);
 
     // Send RTS command for TX Buffer 0
     rts(0);
@@ -252,8 +272,9 @@ int MCP2515::rts(uint8_t buffer) {
     if (buffer > 2) return 1;
 
     uint8_t rts_cmd = (1 << buffer) | 0x80;
+    gpio_put(CS_PIN_, 0);
     spi_write_blocking(spi_, &rts_cmd, 1);
-
+    gpio_put(CS_PIN_, 1);
     return 0;
 }
 
@@ -352,7 +373,9 @@ int MCP2515::read_RX_buffer(uint8_t buffer_num, uint8_t data[14]) {
         read_RXbuf_cmd[0] = 0x94;
     }
 
+    gpio_put(CS_PIN_, 0);
     spi_write_read_blocking(spi_, read_RXbuf_cmd, data, 14);
+    gpio_put(CS_PIN_, 1);
 
     return 0;    
 }
@@ -367,8 +390,10 @@ int MCP2515::read_register(uint8_t addr, uint8_t &out) {
     uint8_t read_reg_cmd[3] = {0x03, addr, 0x00};
     uint8_t response[3] = {0x00, 0x00, 0x00};
 
+    gpio_put(CS_PIN_, 0);
     // Complete Write-Read Operation
     spi_write_read_blocking(spi_, read_reg_cmd, response, 3);
+    gpio_put(CS_PIN_, 1);
 
     // Define response
     out = response[2];
@@ -386,7 +411,9 @@ int MCP2515::write_register(uint8_t addr, uint8_t value) {
     // Create SPI Instruction
     uint8_t write_reg_cmd[3] = {0x02, addr, value};
 
+    gpio_put(CS_PIN_, 0);
     spi_write_blocking(spi_, write_reg_cmd, 3);
+    gpio_put(CS_PIN_, 1);
 
     return 0;
 }
