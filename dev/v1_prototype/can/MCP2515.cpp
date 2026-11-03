@@ -132,28 +132,61 @@ int MCP2515::set_bitrate(int bitrate) {
     // Max BRP is 64x, so at most 64x smaller bitrate can be supported.
 
     // First, check if bitrate is in valid range.
-    if (bitrate > osc_freq_ || bitrate < osc_freq_ / 64) return 1;
+    if (bitrate <= 0 || osc_freq_ <= 0 || bitrate > 1000000) return 1;
 
-    // Check if bitrate is integer divisible by value.
-    if (osc_freq_ % bitrate != 0) return 1;
+    int found_n = 0;
+    int found_div = 0;
 
-    // Calculate BRP
-    uint8_t BRP = (osc_freq_ / bitrate) - 1;
+    /* --------------------------------------------------------*/
+    /* CLAUDE WROTE THE MAJORITY OF THIS SECTION, COULD BE BAD!*/
+    /* --------------------------------------------------------*/
+    // Search N from 20 down to 8. Higher N gives finer sample-point control,
+    // and N <= 20 lets us keep the sample point near 85-87% within segment limits.
+    for (int n = 20; n >= 8; n--) {
+        int denom = 2 * n * bitrate;
+        if (osc_freq_ % denom != 0) continue;
+
+        int brp_plus_1 = osc_freq_ / denom;
+        if (brp_plus_1 < 1 || brp_plus_1 > 64) continue;
+
+        found_n = n;
+        found_div = brp_plus_1;
+        break;
+    }
+
+    if (found_n == 0) return 1;  // No exact timing exists for this osc/bitrate
+    uint8_t brp = (uint8_t)(found_div - 1);
+
+    // Segment split: Sync = 1, PS2 ~ 12.5% of the bit (min 2), PS1 up to 8, rest is PropSeg
+    int ps2 = (found_n + 4) / 8;
+    if (ps2 < 2) ps2 = 2;
+
+    int rem = found_n - 1 - ps2;          // TQ left for PropSeg + PS1
+    int ps1 = (rem - 1 < 8) ? rem - 1 : 8;
+    int prop = rem - ps1;
+
+    if (ps1 < 1 || prop < 1 || prop > 8 || ps2 > 8) return 1;
+    uint8_t cnf1 = brp;                                          // SJW = 1 TQ, BRP
+    uint8_t cnf2 = 0x80 | ((ps1 - 1) << 3) | (prop - 1);         // BTLMODE=1, SAM=0
+    uint8_t cnf3 = (uint8_t)(ps2 - 1);                           // PHSEG2
+
+    /* --------------------------------------------------------*/
+    /* END CLAUDE SECTION*/
+    /* --------------------------------------------------------*/
 
     // Send bit modify command to CNF1 to update BRP, then use register read to check if successful
     // Must complete successful write within certain number of attempts
-    for (int attempts = 0; attempts < max_attempts; attempts++) {
-        // First, ensure that modify_register command was successful
-        if(modify_register(0x2A, 0x3F, BRP)) continue;
+    for (int attempt = 0; attempt < max_attempts; attempt++) {
+        if (write_register(0x28, cnf3)) continue;
+        if (write_register(0x29, cnf2)) continue;
+        if (write_register(0x2A, cnf1)) continue;
 
-        // Read BRP register and ensure validity of BRP bits
-        uint8_t reg_value = 0;
+        uint8_t r3 = 0, r2 = 0, r1 = 0;
+        if (read_register(0x28, r3)) continue;
+        if (read_register(0x29, r2)) continue;
+        if (read_register(0x2A, r1)) continue;
 
-        // Check if reading register was successful
-        if (read_register(0x2A, reg_value)) continue;
-
-        // Return successful (0) if BRP values are correct, otherwise continue
-        if ((reg_value & 0x3F) == BRP) return 0;
+        if (r3 == cnf3 && r2 == cnf2 && r1 == cnf1) return 0;
     }
     
     // Maximum number of attempts reached, failed to set bitrate.
@@ -449,10 +482,8 @@ void MCP2515::reset() {
     // This means that ALL bus traffic will go & wait through RX0!
     modify_register(0x60, 0x64, 0x60);
 
-    // 500 kbps @ 16 MHz, 16 TQ, 87.5% sample point
-    write_register(0x28, 0x01);  // CNF3
-    write_register(0x29, 0xBC);  // CNF2
-    write_register(0x2A, 0x00);  // CNF1
+    // Default communication speed to 500kbps.
+    set_bitrate(500000);
 }
 
 // Method to Shutdown MCP2515
