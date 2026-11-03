@@ -15,12 +15,12 @@
 
 // Define Hardware Pin Wiring
 #define SPI_PORT 0
-#define RESET_PIN 1
-#define CS_PIN 2
+#define RESET_PIN 0
+#define CS_PIN 1
 #define MISO_PIN 4
 #define MOSI_PIN 3
 #define SCK_PIN 6
-#define INT_PIN 7
+#define INT_PIN 5
 
 // Statically Initialize Controller Class (Define Controller Pins Here)
 constinit MCP2515 controller{
