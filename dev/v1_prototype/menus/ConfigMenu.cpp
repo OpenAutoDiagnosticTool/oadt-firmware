@@ -15,7 +15,8 @@ static constexpr char config_menu_msg[] =
 "[1] Change the CAN Controller Bitrate\n"
 "[2] Read Mask/Filter Registers\n"
 "[3] Manually Write to MCP2515 Register\n"
-"[4] Manually Read value of MCP2515 Register\n"; 
+"[4] Manually Read value of MCP2515 Register\n"
+"[5] Reset MCP2515"; 
 
 static constexpr char bitrate_options_msg[] =
 "BITRATE OPTIONS\n"
@@ -34,30 +35,40 @@ static constexpr char bitrate_change_fail_msg[] =
 "Press any key to continue";
 
 static constexpr char manual_reg_write_prompt[] = 
-"Write Values directly to Controller Register\n"
-"8-Bit Register Address (Ex: 0x0E, 00001100) >>> ";
+"MANUAL CHIP REGISTER WRITE MENU\n"
+"[Enter] Write to Register\n"
+"[Esc] Return to Config Menu\n\n";
 
-static constexpr char incorrect_format_msg[] = 
-"Entered register value is not in the correct format!";
+static constexpr char byte_format_msg[] = 
+"Formats:\n"
+"Unsigned Int (0-127)\n"
+"Two-digit Hexadecimal 0xnn (case-insensitive)\n"
+"Eight-bit Binary bnnnnnnnn\n\n";
+
+static constexpr char byte_invalid_msg[] = "\nEntered register byte value is not in the correct format!";
 
 static constexpr char invalid_register_msg[] = 
-"Entered register value is not a valid register!\n"
-"Register address must be from 0x00 to 0xE0!";
+"\nEntered register value is not a valid register!\n"
+"Register address must be from 0x00 to 0xE0!\n";
 
 static constexpr char banned_register_msg[] = 
-"Entered register value is banned from manual writing!\n"
+"\n\nEntered register value is banned from manual writing!\n"
 "Banned registers incude:\n"
 "All data registers TXBnSIDH-TXBnD7, RXBnSIDH-RXBnD7\n"
 "BFPCTRL, TXRTSCTRL, CANINTF, EFLG\n";
 
 static constexpr char manual_reg_read_prompt[] = 
-"Read Values directly from Controller Register\n"
-"8-Bit Register Address (Ex: 0x0E, 00001100) >>> ";
+"MANUAL CONTROL REGISTER READ MENU\n"
+"[Enter] Read Register\n"
+"[Esc] Return to Config Menu\n\n";
+
+static constexpr char address_input_prompt[] = 
+"8-Bit Register Address (Ex: 0x0E, b00001100, 119) >>> ";
 
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
     // Set MCP2515 Into Configuration Mode
-    if (mcp2515->set_mode(0)) {
+    if (mcp2515->set_mode(4)) {
         // Mode Setting Failed, Display Configuration Error
         terminal_->display(config_mode_fail_msg);
 
@@ -66,9 +77,12 @@ int ConfigMenu::enter() {
     }
 
     bool active = true;
+    bool valid = false;
     int state = 0;
     char input;
     char input_line[32];
+    uint8_t input_byte;
+    uint8_t reg;
     int status;
     char* end;
     
@@ -92,6 +106,10 @@ int ConfigMenu::enter() {
                         state = 3;
                         break;
                     case '4':
+                        state = 4;
+                        break;
+                    case '5':
+                        state = 5;
                         break;
                     case 27:
                         // Escape key pressed, return to main menu
@@ -105,6 +123,8 @@ int ConfigMenu::enter() {
                 break;
 
             case 1:
+                // TODO: Fix Bitrate Changing Menu
+
                 // Bitrate Changing Menu
                 terminal_->clear();
 
@@ -146,27 +166,100 @@ int ConfigMenu::enter() {
                 state = 0;
                 break;
             case 3:
-                state = 0;
-                // NOT YET IMPLEMENTED
                 // Manual Register Write Submenu
                 terminal_->clear();
                 terminal_->display(manual_reg_write_prompt);
-<<<<<<< Updated upstream
-                
-                
-=======
+                terminal_->display(byte_format_msg);
 
->>>>>>> Stashed changes
+                terminal_->display("ADDRESS BYTE\n");
+                terminal_->display(address_input_prompt);
+                valid = true;
+                if (terminal_->wait_byte(input_byte)) {
+                    // Error reached due to invalid input
+                    terminal_->display(byte_invalid_msg);
+                    valid = false;
+                }
+
+                if (valid) {
+                    terminal_->display("\n\nREGISTER VALUE BYTE\n");
+                    terminal_->display(address_input_prompt);
+                    if (terminal_->wait_byte(reg)) {
+                        // Error reached due to invalid input
+                        terminal_->display(byte_invalid_msg);
+                        valid = false;
+                    }
+                }
+
+                if (valid) {
+                    switch(mcp2515->safe_write_register(input_byte, reg)) {
+                        case 0:
+                            // Send register_read value
+                            if (mcp2515->read_register(input_byte, reg)) {
+                                // Register is not a valid chip register.
+                                terminal_->display(invalid_register_msg);
+                                valid = false;
+                            } else {
+                                // Display value read from the register.
+                                terminal_->display("\n\nResponse: ");
+                                terminal_->display_byte(reg);
+                                terminal_->display("\n");
+                            }
+                            break;
+                        case 1:
+                            terminal_->display(invalid_register_msg);
+                            break;
+                        case 2:
+                            terminal_->display(banned_register_msg);
+                            break;
+                        default:
+                            // Unhandled state
+                            return 1;
+                    }
+                }    
+                    
+                // Get user input, they can press "Esc" to leave menu
+                input = terminal_->wait_key();
+                if (input == 27) state = 0;
+
                 break;
             case 4:
-                // NOT YET IMPLEMENTED
-
                 // Manual Register Read Submenu
                 terminal_->clear();
                 terminal_->display(manual_reg_read_prompt);
+                terminal_->display(byte_format_msg);
+                terminal_->display(address_input_prompt);
 
-                terminal_->wait_unsigned_int(input_line);
-                long v = strtol();
+                if (terminal_->wait_byte(input_byte)) {
+                    // Error reached due to invalid input
+                    terminal_->display(byte_invalid_msg);
+                }
+                else {
+                    // Valid input received, continue to main logic.
+                    // Send register_read value
+                    if (mcp2515->read_register(input_byte, reg)) {
+                        // Register is not a valid chip register.
+                        terminal_->display(invalid_register_msg);
+                    } else {
+                        // Display value read from the register.
+                        terminal_->display("\nResponse: ");
+                        terminal_->display_byte(reg);
+                        terminal_->display("\n");
+                    }
+
+                }
+                
+                // Get user input, they can press "Esc" to leave menu
+                input = terminal_->wait_key();
+                if (input == 27) state = 0;
+
+                break;
+            case 5:
+                // Chip reset command menu
+                mcp2515->reset();
+                terminal_->display("\n\nMCP2515 Reset!");
+
+                state = 0;
+                terminal_->wait_key();
 
                 break;
             default:

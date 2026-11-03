@@ -9,7 +9,7 @@ static constexpr char config_mode_fail_msg[] =
 
 int SensorMenu::enter() {
     // Set MCP2515 Into Normal Mode
-    if (mcp2515->set_mode(2)) {
+    if (mcp2515->set_mode(0)) {
         // Mode Setting Failed, Display Configuration Error
         terminal_->display((char*)config_mode_fail_msg);
 

@@ -19,6 +19,28 @@ int USB_Terminal::display(const char* text) {
     return 0;
 }
 
+// Overload for displaying a single byte neatly
+int USB_Terminal::display_byte(uint8_t byte) {
+    static constexpr char hex_digits[] = "0123456789ABCDEF";
+    char text[13];
+
+    // Binary, MSB first, into text[0..7]
+    for (int i = 0; i < 8; i++) {
+        text[i] = ((byte >> (7 - i)) & 1) ? '1' : '0';
+    }
+
+    // Create Hexadecimal Representation
+    text[8]  = '(';
+    text[9]  = hex_digits[byte >> 4];
+    text[10] = hex_digits[byte & 0x0F];
+    text[11] = ')';
+    text[12] = '\0';
+
+    // Print text to terminal
+    display(text);
+    return 0;
+}
+
 char USB_Terminal::wait_key() {
     // Very simple method, may want to add terminal echo capabilities
     return (char) (getchar());
@@ -62,7 +84,7 @@ int USB_Terminal::wait_byte(uint8_t &user_input) {
     constexpr size_t MAX_LEN = 16;
     char buf[MAX_LEN];
     size_t len = 0;
-    bool bad = false;
+    bool eof = false;
     int c;
 
     // Skip leading line endings (also swallows the leftover '\n' of a CRLF pair)
@@ -72,20 +94,30 @@ int USB_Terminal::wait_byte(uint8_t &user_input) {
 
     // Read the rest of the line; keep draining even if it's too long
     while (c != '\n' && c != '\r') {
-        if (c == EOF) { bad = true; break; }
-        if (len < MAX_LEN) buf[len++] = static_cast<char>(c);
-        else bad = true;
+        if (c == EOF) { eof = true; break; }
+
+        if (c == '\b' || c == 0x7F) {
+            // Backspace / DEL: drop the last char and erase it on the terminal
+            if (len > 0) {
+                len--;
+                printf("%c", c);
+            };
+        } else {
+            if (len < MAX_LEN) buf[len] = static_cast<char>(c);
+            printf("%c", c);
+            len++;
+        }
         c = getchar();
     }
 
-    if (bad || len == 0) return 1;
+    if (eof || len == 0 || len > MAX_LEN) return 1;
 
-    // Hex: hxx
-    if (buf[0] == 'h') {
-        if (len != 3) return 1;
+    // Hex: 0xnn
+    if (buf[0] == '0' && buf[1] == 'x' || buf[1] == 'X') {
+        if (len != 4) return 1;
 
         uint8_t val = 0;
-        for (size_t i = 1; i < 3; i++) {
+        for (size_t i = 2; i < 4; i++) {
             char ch = buf[i];
             uint8_t nibble;
 

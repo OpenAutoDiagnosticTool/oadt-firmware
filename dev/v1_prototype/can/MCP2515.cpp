@@ -16,7 +16,7 @@ int MCP2515::init() {
 
     instance_ = this;
 
-    // Initialize SPI Communication
+    // Initialize SPI Communication (10MHz)
     spi_init(spi_, 10 * 1000000);
 
     /* PIN DEFINITIONS */  
@@ -36,9 +36,6 @@ int MCP2515::init() {
     gpio_set_dir(CS_PIN_, GPIO_OUT);
     gpio_put(CS_PIN_, 1);   // idle high
 
-    // Reset Chip
-    reset();
-
     // Initialize TX & RX Semaphores
     sem_init(&tx0_sem, 0, 1);
     sem_init(&tx1_sem, 0, 1);
@@ -49,23 +46,10 @@ int MCP2515::init() {
     // Initialize Interrupt Function with INT pin
     gpio_set_irq_enabled_with_callback(INT_PIN_, GPIO_IRQ_EDGE_FALL, true, &MCP2515::interrupt_handler);
 
-    // Configure Interrupt Enable Register
-    // Enable TX0 buffer and Message Error interrupts
-    // NOTE: If TX1/2 buffers utilized, this will need to be changed!
-    // NOTE: RX0 / RX1 interrupts not enabled by default, since this would
-    // break the interrupt system. This is because if you have an RX interrupt enabled,
-    // clearing the interrupt pin ALSO allows the data to be overwritten ]=
-    write_register(0x2B, 0x84); 
+    // Reset chip to default settings
+    reset();
 
-    // Disable RXnBF receiver pins (put into Hi-Z states)
-    write_register(0x0C, 0x0C);
 
-    // NOTE: THIS WILL HAVE TO CHANGE IF CONNECTED TO REAL VEHICLE! WE DO NOT WANT
-    // TO LISTEN TO ALL BUS TRAFFIC, BUT IT WILL HELP FOR v1_prototype IMPLEMENTATION!
-    // Configure RX0 buffer to read ALL valid CAN messages (no filtering)
-    // Additionally, disable RX0 -> RX1 rollover
-    // This means that ALL bus traffic will go & wait through RX1!
-    modify_register(0x60, 0x64, 0x60);
 
     return 0;
 
@@ -82,11 +66,11 @@ int MCP2515::init() {
 }
 
 /*Helper Method to change the operation mode of the chip 
-0 = Configuration
+0 = Normal
 1 = Sleep
-2 = Normal
+2 = Loopback
 3 = Listen-Only
-4 = Loopback
+4 = Configuration
 */
 int MCP2515::set_mode(int mode) {
     // Check to see if the mode is supported.
@@ -384,7 +368,7 @@ int MCP2515::read_RX_buffer(uint8_t buffer_num, uint8_t data[14]) {
 // No exclusion, open public interface.
 int MCP2515::read_register(uint8_t addr, uint8_t &out) {
     // Check if register valid
-    if (addr >= 0x80) return 1;
+    if (addr & 0x80) return 1;
 
     // Create SPI Instruction
     uint8_t read_reg_cmd[3] = {0x03, addr, 0x00};
@@ -406,7 +390,7 @@ int MCP2515::read_register(uint8_t addr, uint8_t &out) {
 // Method to Write to Specific Chip Registers
 int MCP2515::write_register(uint8_t addr, uint8_t value) {
     // Check if register valid
-    if (addr | 0x80 == addr) return 1;
+    if (addr & 0x80) return 1;
 
     // Create SPI Instruction
     uint8_t write_reg_cmd[3] = {0x02, addr, value};
@@ -445,7 +429,30 @@ int MCP2515::safe_write_register(uint8_t addr, uint8_t value) {
 void MCP2515::reset() {
     gpio_put(RESET_PIN_, 0);
     sleep_ms(500);
-    gpio_put(RESET_PIN_, 1);
+    gpio_put(RESET_PIN_, 1);    
+    
+    // Configure Interrupt Enable Register
+    // Enable TX0 buffer and Message Error interrupts
+    // NOTE: If TX1/2 buffers utilized, this will need to be changed!
+    // NOTE: RX0 / RX1 interrupts not enabled by default, since this would
+    // break the interrupt system. This is because if you have an RX interrupt enabled,
+    // clearing the interrupt pin ALSO allows the data to be overwritten ]=
+    write_register(0x2B, 0x84); 
+
+    // Disable RXnBF receiver pins (put into Hi-Z states)
+    write_register(0x0C, 0x00);
+
+    // NOTE: THIS WILL HAVE TO CHANGE IF CONNECTED TO REAL VEHICLE! WE DO NOT WANT
+    // TO LISTEN TO ALL BUS TRAFFIC, BUT IT WILL HELP FOR v1_prototype IMPLEMENTATION!
+    // Configure RX0 buffer to read ALL valid CAN messages (no filtering)
+    // Additionally, disable RX0 -> RX1 rollover
+    // This means that ALL bus traffic will go & wait through RX0!
+    modify_register(0x60, 0x64, 0x60);
+
+    // 500 kbps @ 16 MHz, 16 TQ, 87.5% sample point
+    write_register(0x28, 0x01);  // CNF3
+    write_register(0x29, 0xBC);  // CNF2
+    write_register(0x2A, 0x00);  // CNF1
 }
 
 // Method to Shutdown MCP2515
