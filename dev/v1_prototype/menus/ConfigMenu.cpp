@@ -123,8 +123,6 @@ int ConfigMenu::enter() {
                 break;
 
             case 1:
-                // TODO: Fix Bitrate Changing Menu
-
                 // Bitrate Changing Menu
                 terminal_->clear();
 
