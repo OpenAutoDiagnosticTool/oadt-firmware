@@ -65,7 +65,7 @@ int MCP2515::init() {
 */
 int MCP2515::set_mode(int mode) {
     // Check to see if the mode is supported.
-    if (!(0 <= mode <= 4)) return 1;
+    if (mode < 0 || mode > 4) return 1;
 
     // Send BIT MODIFY command to CANCTRL register [7:5] bits
     return(modify_register(0x0F, 0xE0, (mode) * 0x20));
