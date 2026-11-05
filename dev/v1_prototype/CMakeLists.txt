@@ -42,7 +42,8 @@ terminal/USB_Terminal.cpp
 menus/MainMenu.cpp
 menus/ConfigMenu.cpp
 menus/SensorMenu.cpp
-menus/DTCMenu.cpp)
+menus/DTCMenu.cpp
+obd/OBDParser.cpp)
 
 pico_set_program_name(v1_prototype "v1_prototype")
 pico_set_program_version(v1_prototype "0.1")

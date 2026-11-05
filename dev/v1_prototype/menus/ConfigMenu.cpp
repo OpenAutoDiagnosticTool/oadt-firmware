@@ -67,6 +67,8 @@ static constexpr char address_input_prompt[] =
 
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
+    // TODO: Add option to change from standard to extended frames.
+
     // Set MCP2515 Into Configuration Mode
     if (mcp2515->set_mode(4)) {
         // Mode Setting Failed, Display Configuration Error

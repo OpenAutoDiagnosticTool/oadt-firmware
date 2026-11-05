@@ -19,6 +19,28 @@ int USB_Terminal::display(const char* text) {
     return 0;
 }
 
+int USB_Terminal::display(int number)
+{
+    printf("%d", number);
+    return 0;
+}
+
+int USB_Terminal::display(CAN_DFrame frame) {
+    // Print Out CAN Dataframe
+    display("Response ID: ");
+    display(frame.id);
+    display("\nResponse DLC: ");
+    display(frame.DLC);
+    display("\n");
+    for (int i=0; i<8; i++) {
+        display_byte(frame.Data[i]);
+        display("\n");
+    }
+
+    return 0;
+}
+
+
 // Overload for displaying a single byte neatly
 int USB_Terminal::display_byte(uint8_t byte) {
     static constexpr char hex_digits[] = "0123456789ABCDEF";
@@ -41,9 +63,37 @@ int USB_Terminal::display_byte(uint8_t byte) {
     return 0;
 }
 
+// Overload for diplaying a hex value only neatly
+int USB_Terminal::display_byte_hex(uint8_t byte) {
+    static constexpr char hex_digits[] = "0123456789ABCDEF";
+    char text[5];
+
+    // Create Hexadecimal Representation
+    text[0] = '0';
+    text[1] = 'x';
+    text[2]  = hex_digits[byte >> 4];
+    text[3] = hex_digits[byte & 0x0F];
+    text[4] = '\0';
+
+    // Print text to terminal
+    display(text);
+    return 0;
+}
+
 char USB_Terminal::wait_key() {
     // Very simple method, may want to add terminal echo capabilities
     return (char) (getchar());
+}
+
+// Overload of wait_key that accepts a timeout in ms
+int USB_Terminal::wait_key(int timeout, char &input) {
+    input = getchar_timeout_us(timeout * 1000);
+    if (input == PICO_ERROR_TIMEOUT) {
+        input = '\0';
+        return 1;
+    }
+
+    return 0;
 }
 
 // Filters for alphanumeric 
@@ -156,8 +206,29 @@ int USB_Terminal::wait_byte(uint8_t &user_input) {
     return 0;
 }
 
+// Set cursor to home position, allowing for rewriting of terminal without clearing screen
+int USB_Terminal::home() {
+    // Send VT100 home code to terminal
+    return(display("\x1b[H"));
+}
+
+// Hide Cursor Method
+int USB_Terminal::hide_cursor() {
+    // Send VT100 Hide Cursor code to terminal
+    return(display("\x1b[?25l)"));
+}
+
+// Ckear Terminal Method
 int USB_Terminal::clear() {
     // Send VT100 clear code to terminal
     return(display("\033[3J\033[2J\033[H"));
+}
+
+int USB_Terminal::clear_eol() {
+    return(display("\x1b[K"));
+}
+
+int USB_Terminal::clear_below() {
+    return(display("\x1b[J"));
 }
 

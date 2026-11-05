@@ -26,6 +26,9 @@ int MainMenu::enter() {
     // Display boot message once Micro-USB is connected
     terminal_->display(boot_msg);
 
+    // Hide terminal cursor
+    terminal_->hide_cursor();
+
     // Wait for user input to be pressed
     terminal_->wait_key();
 

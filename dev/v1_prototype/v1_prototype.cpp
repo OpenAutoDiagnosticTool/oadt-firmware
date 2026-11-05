@@ -36,6 +36,7 @@ constinit OBDParser parser{};
 
 // Statically Initialize All Menus
 constinit ConfigMenu config_menu{&terminal, &controller};
+
 constinit SensorMenu sensor_menu{&terminal, &controller, &parser};
 constinit DTCMenu dtc_menu{&terminal, &controller, &parser};
 constinit MainMenu main_menu{&terminal, &config_menu, &sensor_menu, &dtc_menu};

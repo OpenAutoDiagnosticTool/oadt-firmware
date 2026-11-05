@@ -1,12 +1,11 @@
 #include "OBDParser.h"
 #include <cstdio>
 #include <stdlib.h>
-#include <cstdint>
 
 int OBDParser::convert_sensor_data(
-    int PID, 
-    int* data, 
-    int data_length,
+    uint8_t PID, 
+    uint8_t* data, 
+    uint8_t data_length,
     char* cb,
     int buf_len) {
 
@@ -36,39 +35,39 @@ int OBDParser::convert_sensor_data(
         // For now, simply do the basic sensor values displayed on the test bench.
         case 4:
             // Calculated Engine Load (%)
-            snprintf(cb, buf_len, "%u %%", (data[0] * 100u) / 255u);
+            snprintf(cb, buf_len, "ENGINE LOAD: %u %%", (data[0] * 100u) / 255u);
             break;
         case 5:
             // Engine coolant temperature (°C)
-            snprintf(cb, buf_len, "%u °C", (data[0] - 40));
+            snprintf(cb, buf_len, "COOLANT TEMP: %u °C", (data[0] - 40));
             break;
         case 11:
             // Intake manifold absolute pressure (kPa)
-            snprintf(cb, buf_len, "%u kPa", data[0]);
+            snprintf(cb, buf_len, "INTAKE MANIFOLD ABSOLUTE PRESSURE: %u kPa", data[0]);
             break;
         case 12:
             // Engine speed (rpm)
-            snprintf(cb, buf_len, "%u RPM", ((data[0] * 256u) + data[1]) / 4);
+            snprintf(cb, buf_len, "ENGINE SPEED: %u RPM", ((data[0] * 256u) + data[1]) / 4);
             break;
         case 13:
             // Vehicle speed (km/hr)
-            snprintf(cb, buf_len, "%u km/hr", data[0]);
+            snprintf(cb, buf_len, "VEHICLE SPEED: %u km/hr", data[0]);
             break;
         case 14:
             // Timing advance (degrees)
-            snprintf(cb, buf_len, "%u °", (data[0] / 2) - 64u);
+            snprintf(cb, buf_len, "TIMING ADVANCE: %d °", (data[0] / 2) - 64);
             break;
         case 15:
             // Intake air temperature
-            snprintf(cb, buf_len, "%u °C", data[0] - 40);
+            snprintf(cb, buf_len, "INTAKE AIR TEMP: %u °C", data[0] - 40);
             break;
         case 16:
             // Air flow rate from mass air flow sensor
-            snprintf(cb, buf_len, "%u g/s", ((data[0] * 256u) + data[1]) / 100u);
+            snprintf(cb, buf_len, "AIR FLOW RATE FROM MAF %u g/s", ((data[0] * 256u) + data[1]) / 100u);
             break;
         case 17:
             // Absolute throttle position (%)
-            snprintf(cb, buf_len, "%u %%", (data[0] * 100u) / 255u);
+            snprintf(cb, buf_len, "ABSOLUTE THROTTLE POSITION: %u %%", (data[0] * 100u) / 255u);
             break;
         default:
             // PID not supported (SAD)
@@ -81,6 +80,8 @@ int OBDParser::convert_sensor_data(
 }
 
 int OBDParser::convert_DTC(uint16_t dtc, char buf[6]) {
+    static constexpr char hex_string[] = "0123456789ABCDEF";
+
     // Convert raw DTC_Data into 5-digit character code (simple)
     switch(dtc >> 14) {
         case 0:
@@ -100,10 +101,10 @@ int OBDParser::convert_DTC(uint16_t dtc, char buf[6]) {
             return 1;
     }
 
-    buf[1] = itoa((dtc >> 12) & 3);
-    buf[2] = itoa((dtc >> 8) & 0x0F);
-    buf[3] = itoa((dtc >> 4) & 0x0F);
-    buf[4] = itoa(dtc & 0x0F);
+    buf[1] = '0' + ((dtc >> 12) & 3);
+    buf[2] = hex_string[((dtc >> 8) & 0x0F)];
+    buf[3] = hex_string[((dtc >> 4) & 0x0F)];
+    buf[4] = hex_string[(dtc & 0x0F)];
     buf[5] = '\0'; // Null-terminate the string
     return 0;
 }

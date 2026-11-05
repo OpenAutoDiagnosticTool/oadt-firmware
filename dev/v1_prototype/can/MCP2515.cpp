@@ -4,7 +4,8 @@
 #include "pico/sync.h"
 #include "hardware/gpio.h"
 
-#include <stdio.h>
+// [DEBUG]
+//#include <stdio.h>
 
 // Method to Initialize the MCP2515 Chip
 int MCP2515::init() {
@@ -17,7 +18,7 @@ int MCP2515::init() {
     instance_ = this;
 
     // Initialize SPI Communication (10MHz)
-    spi_init(spi_, 10 * 1000000);
+    spi_init(spi_, 5 * 1000000);
 
     /* PIN DEFINITIONS */  
     // Setup Reset & Interrupt GPIO Pins
@@ -52,17 +53,6 @@ int MCP2515::init() {
 
 
     return 0;
-
-    uint8_t tx[3] = {0x03, 0x0E, 0x00};   // READ, address, dummy byte
-    uint8_t rx[3] = {0};
-
-    while (true) {
-        gpio_put(CS_PIN_, 0);
-        spi_write_read_blocking(spi_, tx, rx, 3);
-        gpio_put(CS_PIN_, 1);
-
-        printf("CANSTAT = 0x%02X\n", rx[2]);
-    }
 }
 
 /*Helper Method to change the operation mode of the chip 
@@ -202,6 +192,9 @@ int MCP2515::transmit(CAN_DFrame frame) {
     // First, Check if Standard Identifier & DLC in Valid Range
     if (frame.id >= 2048 || frame.DLC >= 16) return 1;
 
+    // Clear stale receive data in the case that new data is received during transmission
+    modify_register(0x2C, 0x01, 0x00);
+
     // Build Transmission Command
     uint8_t transmit_cmd[14];
     
@@ -218,7 +211,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
         if (frame.e_id >= 262144) return 1;
 
         // Set SIDL Register
-        transmit_cmd[2] = (uint8_t)(((frame.id & 0x0005) << 5) | frame.e_id >> 15) | 0x08;
+        transmit_cmd[2] = (uint8_t)(((frame.id & 0x07) << 5) | frame.e_id >> 15) | 0x08;
 
         // Set EID8 Register
         transmit_cmd[3] = (uint8_t)(((frame.e_id >> 8) & 0x00FF));
@@ -228,7 +221,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
 
     } else {
         // Set SIDL Register with EXIDE = 0 and arbitrary EID bits
-        transmit_cmd[2] = ((uint8_t)(frame.id & 0x0005) << 5) | 0x00;
+        transmit_cmd[2] = ((uint8_t)(frame.id & 0x07) << 5) | 0x00;
 
         // Fill EID8 and EID0 registers will dummy 0's
         transmit_cmd[3] = 0x00;
@@ -247,13 +240,12 @@ int MCP2515::transmit(CAN_DFrame frame) {
     gpio_put(CS_PIN_, 0);
     spi_write_blocking(spi_, transmit_cmd, 6+frame.DLC);
     gpio_put(CS_PIN_, 1);
-
-    // Send RTS command for TX Buffer 0
-    rts(0);
     
     // Wait for Interrupt pin to go low, showing that transmission is over.
     for (int attempt = 0; attempt < max_attempts; attempt++) {
         sem_reset(&tx0_sem, 0);
+        // Send RTS command for TX Buffer 0
+        rts(0);
 
         // Wait for Interrupt pin to go low, showing that transmission is over.
         // Otherwise, transmission timed out.
@@ -270,8 +262,19 @@ int MCP2515::transmit(CAN_DFrame frame) {
             // Return 1 if register read failed
             if (read_register(0x30, txb)) return 1;
 
-            if (txb & 0x10 == 0x00) {
+            if ((txb & 0x70) == 0x00) {
                 // No Transmission Error, Return
+                uint8_t stat, inte, intf, txb, eflg, tec;
+                read_register(0x0E, stat);   // CANSTAT
+                read_register(0x2B, inte);   // CANINTE
+                read_register(0x2C, intf);   // CANINTF
+                read_register(0x30, txb);    // TXB0CTRL
+                read_register(0x2D, eflg);   // EFLG
+                read_register(0x1C, tec);    // TEC
+                
+                // DEBUG - CHECK MCP2515 REGISTERS
+                //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
+                //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));
                 return 0;
             }            
         } else {
@@ -280,6 +283,17 @@ int MCP2515::transmit(CAN_DFrame frame) {
         }  
     }        
 
+    uint8_t stat, inte, intf, txb, eflg, tec;
+    read_register(0x0E, stat);   // CANSTAT
+    read_register(0x2B, inte);   // CANINTE
+    read_register(0x2C, intf);   // CANINTF
+    read_register(0x30, txb);    // TXB0CTRL
+    read_register(0x2D, eflg);   // EFLG
+    read_register(0x1C, tec);    // TEC
+
+    // DEBUG - CHECK MCP2515 REGISTERS
+    //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
+    //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));
     return 1;
 }
 
@@ -463,6 +477,7 @@ void MCP2515::reset() {
     gpio_put(RESET_PIN_, 0);
     sleep_ms(500);
     gpio_put(RESET_PIN_, 1);    
+    sleep_ms(500);
     
     // Configure Interrupt Enable Register
     // Enable TX0 buffer and Message Error interrupts
@@ -511,23 +526,23 @@ void MCP2515::handle_interrupt(uint gpio, uint32_t events) {
     // at the same exact time, which could cause data to be missed on the RX side. 
     
     uint8_t active_bits = interrupt_flags & enabled_interrupts;
-    if (active_bits & 0x01 == 0x01) {
+    if ((active_bits & 0x01) == 0x01) {
         sem_release(&rx0_sem);
     }
 
-    if (active_bits & 0x02 == 0x02) {
+    if ((active_bits & 0x02) == 0x02) {
         sem_release(&rx1_sem);
     }
 
-    if (active_bits & 0x04 == 0x04) {
+    if ((active_bits & 0x04) == 0x04) {
         sem_release(&tx0_sem);
     }
 
-    if (active_bits & 0x08 == 0x08) {
+    if ((active_bits & 0x08) == 0x08) {
         sem_release(&tx1_sem);
     }
 
-    if (active_bits & 0x10 == 0x10) {
+    if ((active_bits & 0x10) == 0x10) {
         sem_release(&tx2_sem);
     }
 

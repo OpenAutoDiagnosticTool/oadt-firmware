@@ -1,5 +1,9 @@
 #include "SensorMenu.h"
 #include "can/CanFrame.h"
+#include "obd/OBDParser.h"
+
+// [DEBUG]
+//#include <stdio.h>
 
 // String literals used for menu outputs
 static constexpr char normal_mode_fail_msg[] =
@@ -13,6 +17,19 @@ static constexpr char transmission_error[] =
 static constexpr char reception_error[] = 
 "RECEIVER ERROR ENCOUNTERED! Check testboard wiring & power!\n";
 
+static constexpr char sensor_menu_msg[] = 
+"SENSOR DATA MENU\n"
+"Input one of these keys to choose an option:\n"
+"[1] Poll all supported PID's\n"
+"[2] Snapshot all supported PID's\n"
+"[3] Show freezeframe data\n"
+"[Esc] Return to Main Menu"; 
+
+static constexpr char active_polling_msg[] = 
+"Actively polling all supported PID's! (PID's supported by parser and ECU)\n"
+"Press 'Enter' to Start Polling\n"
+"Press 'Esc' to Stop Polling\n";
+
 int SensorMenu::enter() {
     // Set MCP2515 Into Normal Mode
     if (mcp2515->set_mode(0)) {
@@ -23,56 +40,186 @@ int SensorMenu::enter() {
         return 1;
     }
 
+    // Create PID 0x00 Request Frame
     int request_PID = 0x00;
-    
-    terminal_->display("PID's SUPPORTED BY ECU:\n\n");
+    CAN_DFrame response;
+
+    uint8_t pid = 0;
+
+    // Supported PID Bit Array
+    uint8_t supported_PIDs[32] = {0};
+    for (int request_PID = 0x00; request_PID <= 0xC0; request_PID+=0x20) {
+        // Send mode 1 request, if it fails on entry, quit menu.
+        if (OBD_mode_1_request(request_PID, response)) return 1;
+        
+        // Add PID's to list of available PID's
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 8; j++) {
+                if ((response.Data[i+3] >> (7-j)) & 1) {
+                    pid = request_PID + (i * 8) + j + 1;
+                    supported_PIDs[pid / 8] |= 0x80 >> (pid & 7); //Set supported_PIDs bit based on request results
+                }
+            }
+        }
+
+        // Raw display all supported PID's [DEBUG]
+        /*
+        for (int i=0; i<4; i++) {
+            for (int j=0; j<8; j++) {
+                if ((response.Data[i+3] >> (7-j)) & 1) {
+                    terminal_->display_byte_hex((uint8_t) (i * 8) + j + j + request_PID);
+                    
+                    terminal_->display("\n");
+                }
+            }
+        }
+        */
+
+        // Check if next range is valid
+        if (!(response.Data[7] & 1)) break;
+    }
+
+    // Now, apply supported_PIDs bitmask against 32 bytes of parser supported bitmask
+    for (int i=0; i < 32; i++) {
+        supported_PIDs[i] &= parser->parser_supported_PIDs[i];
+    }
+
+    // Entry checks passed, ECU talking to us!
+    int state = 0;
+    bool active = true;
+    char input;
+    char response_buffer[128] = {'0'};
+    int status = 0;
+    while(active) {
+        switch(state) {
+            case 0:
+                terminal_->clear();
+                terminal_->display(sensor_menu_msg);
+
+                // Choose menu option
+                input = terminal_->wait_key();
+                switch(input) {
+                    case '1':
+                        state = 1;
+                        break;
+                    case '2':
+                        break;
+                    case '3':
+                        break;
+                    case 27:
+                        active = false;
+                        state = 0;
+                        break;
+                    default:
+                        state = 0;
+                        break;
+                }
+
+                break;
+            
+            case 1:                    
+                terminal_->clear();
+                terminal_->display(active_polling_msg);
+
+                input = terminal_->wait_key();
+                switch(input) {
+                    case 27:
+                        state = 0;
+                        break;
+                    case 13:
+                        active = true;
+                        break;
+                    default:
+                        active = false;
+                        break;
+                }
+
+
+                while (input != 27 && active) {
+                    // Polling all supported PIDs menu.
+                    terminal_->home();
+
+                    for (int i=0; i<32; i++) {
+                        if (supported_PIDs[i] == 0x00) continue;
+
+                        for (int j=0; j<8; j++) {
+                            pid = 8 * i + j;
+                            // PID not supported, continue 
+                            if (!(supported_PIDs[i] & (0x80 >> j))) continue;
+
+                            // Display PID data
+                            terminal_->display("\n");
+                            terminal_->display_byte_hex(pid);
+                            terminal_->display(": ");
+
+                            // Send transmit message with service mode 1 to get pid data
+                            if (OBD_mode_1_request(pid, response)) continue;
+                            
+                            if(parser->convert_sensor_data(
+                                pid, &(response.Data[3]), 
+                                response.Data[0] - 0x02, response_buffer, 128)) continue;// Parser does not accept input
+
+                            terminal_->display(response_buffer);
+                            terminal_->clear_eol();
+
+                            // Print Raw Response [DEBUG]
+                            //terminal_->display("\n");
+                            //terminal_->display(response);
+                        }
+                    }
+                    terminal_->clear_below();
+
+                    // DEBUG
+                    // Wait for user entry to get next snapshot
+                    //terminal_->wait_key();
+
+                    // Get user input to stop polling on escape key on small timeout
+                    if(terminal_->wait_key(20, input)) continue;
+                }
+                break;
+
+        }
+    }
+
+    return 0;
+}
+
+int SensorMenu::OBD_mode_1_request(uint8_t pid, CAN_DFrame& response) {
     // Create PID 0x00 Request Frame
     CAN_DFrame request_frame;
-    CAN_DFrame response;
+    response.id = 0;
+    response.DLC = 0;
     request_frame.id = 0x7DF;
     request_frame.DLC = 8;
     request_frame.Data[0] = 2;
     request_frame.Data[1] = 1;
-    for (int request_PID = 0x00; request_PID <= 0xC0; request_PID+=0x20) {
-        // Setup next CAN Data frame
-        request_frame.Data[2] = request_PID;
+    request_frame.Data[2] = pid;
 
-        // Send CAN Frame
+    // Send CAN Frame
         if(mcp2515->transmit(request_frame)) {
             terminal_->display(transmission_error);
             terminal_->wait_key();
             return 1;
         }
 
-        // Receive Frame
-        if(mcp2515->receive(response)) {
-            terminal_->display(reception_error);
-            terminal_->wait_key();
-            return 1;
-        }
-
-        // Read if response is not valid (rejected)
-        if(response.Data[0] != 0x06 || response.Data[1] != 0x41) {
-            terminal_->display(reception_error);
-            terminal_->wait_key();
-            return 1;
-        }
-
-        // Print out all supported PID's
-        for (int i=0; i<4; i++) {
-            for (int j=0; j<8; j++) {
-                if ((response.Data[i+3] >> (7-j)) & 1) {
-                    terminal_->display_byte((uint8_t) (i * 8) + j + 1 + request_PID);
-                    terminal_->display("\n");
-                }
+        // Receive Frame, filter out bus traffic for ECU responding to request_PID only!
+        while (response.id != 0x7E8 || response.Data[2] != pid) {
+            if(mcp2515->receive(response)) {
+                terminal_->display(reception_error);
+                terminal_->wait_key();
+                return 1;
             }
         }
+        
+        // Print Raw Response [DEBUG]
+        //terminal_->display(response);
 
+        // Read if response is not valid (rejected)
+        if(response.Data[1] != 0x41) {
+            terminal_->display(reception_error);
+            terminal_->wait_key();
+            return 1;
+        }
 
-        // Check if next range is valid
-        if (!(response.Data[7] & 1)) break;
-    }
-
-    terminal_->wait_key();
-    return 0;
+        return 0;
 }

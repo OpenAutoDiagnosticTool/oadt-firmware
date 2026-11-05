@@ -15,12 +15,16 @@ class SensorMenu : public Menu {
         MCP2515* controller,
         OBDParser* parser) : 
         Menu(MenuID::Config, terminal),
-        mcp2515(controller) {};
+        mcp2515(controller),
+        parser(parser) {};
 
         int enter() override;
 
     private:
+        int OBD_mode_1_request(uint8_t pid, CAN_DFrame& response);
+            
         MCP2515* mcp2515;
+        OBDParser* parser;
 };
 
 #endif
