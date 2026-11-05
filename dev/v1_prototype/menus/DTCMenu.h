@@ -14,7 +14,7 @@ class DTCMenu : public Menu {
         USB_Terminal* terminal, 
         MCP2515* controller,
         OBDParser* parser) : 
-        Menu(MenuID::Config, terminal),
+        Menu(MenuID::DTC, terminal),
         controller_(controller),
         parser_(parser) {};
 

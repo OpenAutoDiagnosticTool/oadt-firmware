@@ -14,7 +14,7 @@ class SensorMenu : public Menu {
         USB_Terminal* terminal, 
         MCP2515* controller,
         OBDParser* parser) : 
-        Menu(MenuID::Config, terminal),
+        Menu(MenuID::Sensor, terminal),
         mcp2515(controller),
         parser(parser) {};
 
