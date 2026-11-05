@@ -17,7 +17,8 @@ int MCP2515::init() {
 
     instance_ = this;
 
-    // Initialize SPI Communication (10MHz)
+    // Initialize SPI Communication (SET SPI FREQUENCY HERE)
+    // SPEED BROUGHT DOWN TO 5MHZ DUE TO BAD WAVEFORM DETECTED WITH OSCILLOCOPE!
     spi_init(spi_, 5 * 1000000);
 
     /* PIN DEFINITIONS */  

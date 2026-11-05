@@ -40,6 +40,9 @@ int SensorMenu::enter() {
         return 1;
     }
 
+    // Hide terminal cursor
+    terminal_->hide_cursor();
+
     // Create PID 0x00 Request Frame
     int request_PID = 0x00;
     CAN_DFrame response;
