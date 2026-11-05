@@ -17,7 +17,10 @@ class OBDParser {
         );
 
         // Support for converting raw DTC bytes into character codes
-        int convert_DTC(uint16_t DTC_Data, char buf[6]);  
+        int convert_DTC(uint16_t DTC_Data, char buf[6]);
+
+        // Support for converting Negative Response Codes (NRC) into readable text
+        int convert_NRC(uint8_t nrc, char* cb, int buf_len);
 
         // Parser-supported helper bitmask array
         uint8_t parser_supported_PIDs[32] = {

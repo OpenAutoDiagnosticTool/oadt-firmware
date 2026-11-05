@@ -108,3 +108,33 @@ int OBDParser::convert_DTC(uint16_t dtc, char buf[6]) {
     buf[5] = '\0'; // Null-terminate the string
     return 0;
 }
+
+int OBDParser::convert_NRC(uint8_t nrc, char* cb, int buf_len) {
+    // Convert Negative Response Code (7F [service] [nrc]) into readable text
+    switch(nrc) {
+        case 0x11:
+            snprintf(cb, buf_len, "service not supported");
+            break;
+        case 0x12:
+            snprintf(cb, buf_len, "sub-function not supported");
+            break;
+        case 0x13:
+            snprintf(cb, buf_len, "incorrect message length");
+            break;
+        case 0x22:
+            snprintf(cb, buf_len, "conditions not correct (turn engine off, ignition on)");
+            break;
+        case 0x31:
+            snprintf(cb, buf_len, "request out of range");
+            break;
+        case 0x78:
+            snprintf(cb, buf_len, "response pending");
+            break;
+        default:
+            // NRC not recognized, still display raw code
+            snprintf(cb, buf_len, "unknown reason (NRC 0x%02X)", nrc);
+            return 1;
+    }
+
+    return 0;
+}
