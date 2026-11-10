@@ -22,6 +22,7 @@ class SensorMenu : public Menu {
 
     private:
         int OBD_mode_1_request(uint8_t pid, CAN_DFrame& response);
+        void display_supported_PIDs(const uint8_t supported_PIDs[32]);
             
         MCP2515* mcp2515;
         OBDParser* parser;

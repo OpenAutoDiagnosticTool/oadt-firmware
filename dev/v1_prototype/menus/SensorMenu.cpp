@@ -30,6 +30,12 @@ static constexpr char active_polling_msg[] =
 "Press 'Enter' to Start Polling\n"
 "Press 'Esc' to Stop Polling\n";
 
+static constexpr char snapshot_msg[] =
+"Snapshot of all supported PID's! (PID's supported by parser and ECU)\n";
+
+static constexpr char return_msg[] =
+"\n\nPRESS ANY KEY TO RETURN TO SENSOR MENU";
+
 int SensorMenu::enter() {
     // Set MCP2515 Into Normal Mode
     if (mcp2515->set_mode(0)) {
@@ -90,8 +96,8 @@ int SensorMenu::enter() {
     // Entry checks passed, ECU talking to us!
     int state = 0;
     bool active = true;
+    bool polling = false;
     char input;
-    char response_buffer[128] = {'0'};
     int status = 0;
     while(active) {
         switch(state) {
@@ -106,6 +112,7 @@ int SensorMenu::enter() {
                         state = 1;
                         break;
                     case '2':
+                        state = 2;
                         break;
                     case '3':
                         break;
@@ -124,53 +131,16 @@ int SensorMenu::enter() {
                 terminal_->clear();
                 terminal_->display(active_polling_msg);
 
+                // Enter starts polling, any other key returns to sensor menu
+                // (Separate polling flag so a stray key doesn't exit the whole menu)
                 input = terminal_->wait_key();
-                switch(input) {
-                    case 27:
-                        state = 0;
-                        break;
-                    case 13:
-                        active = true;
-                        break;
-                    default:
-                        active = false;
-                        break;
-                }
+                polling = (input == 13);
+                if (!polling) state = 0;
 
-
-                while (input != 27 && active) {
+                while (polling) {
                     // Polling all supported PIDs menu.
                     terminal_->home();
-
-                    for (int i=0; i<32; i++) {
-                        if (supported_PIDs[i] == 0x00) continue;
-
-                        for (int j=0; j<8; j++) {
-                            pid = 8 * i + j;
-                            // PID not supported, continue 
-                            if (!(supported_PIDs[i] & (0x80 >> j))) continue;
-
-                            // Display PID data
-                            terminal_->display("\n");
-                            terminal_->display_byte_hex(pid);
-                            terminal_->display(": ");
-
-                            // Send transmit message with service mode 1 to get pid data
-                            if (OBD_mode_1_request(pid, response)) continue;
-                            
-                            if(parser->convert_sensor_data(
-                                pid, &(response.Data[3]), 
-                                response.Data[0] - 0x02, response_buffer, 128)) continue;// Parser does not accept input
-
-                            terminal_->display(response_buffer);
-                            terminal_->clear_eol();
-
-                            // Print Raw Response [DEBUG]
-                            //terminal_->display("\n");
-                            //terminal_->display(response);
-                        }
-                    }
-                    terminal_->clear_below();
+                    display_supported_PIDs(supported_PIDs);
 
                     // DEBUG
                     // Wait for user entry to get next snapshot
@@ -178,13 +148,61 @@ int SensorMenu::enter() {
 
                     // Get user input to stop polling on escape key on small timeout
                     if(terminal_->wait_key(20, input)) continue;
+                    if (input == 27) polling = false;
                 }
+                break;
+
+            case 2:
+                // Snapshot: read every supported PID once, then hold the screen
+                terminal_->clear();
+                terminal_->display(snapshot_msg);
+                display_supported_PIDs(supported_PIDs);
+
+                terminal_->display(return_msg);
+                terminal_->wait_key();
+                state = 0;
                 break;
 
         }
     }
 
     return 0;
+}
+
+void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
+    CAN_DFrame response;
+    char response_buffer[128] = {'0'};
+    uint8_t pid = 0;
+
+    for (int i=0; i<32; i++) {
+        if (supported_PIDs[i] == 0x00) continue;
+
+        for (int j=0; j<8; j++) {
+            pid = 8 * i + j;
+            // PID not supported, continue
+            if (!(supported_PIDs[i] & (0x80 >> j))) continue;
+
+            // Display PID data
+            terminal_->display("\n");
+            terminal_->display_byte_hex(pid);
+            terminal_->display(": ");
+
+            // Send transmit message with service mode 1 to get pid data
+            if (OBD_mode_1_request(pid, response)) continue;
+
+            if(parser->convert_sensor_data(
+                pid, &(response.Data[3]),
+                response.Data[0] - 0x02, response_buffer, 128)) continue;// Parser does not accept input
+
+            terminal_->display(response_buffer);
+            terminal_->clear_eol();
+
+            // Print Raw Response [DEBUG]
+            //terminal_->display("\n");
+            //terminal_->display(response);
+        }
+    }
+    terminal_->clear_below();
 }
 
 int SensorMenu::OBD_mode_1_request(uint8_t pid, CAN_DFrame& response) {
