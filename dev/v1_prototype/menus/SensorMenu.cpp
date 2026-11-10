@@ -28,10 +28,14 @@ static constexpr char sensor_menu_msg[] =
 static constexpr char active_polling_msg[] = 
 "Actively polling all supported PID's! (PID's supported by parser and ECU)\n"
 "Press 'Enter' to Start Polling\n"
+"Press 'S' to Pause/Resume (Snapshot) While Polling\n"
 "Press 'Esc' to Stop Polling\n";
 
 static constexpr char snapshot_msg[] =
 "Snapshot of all supported PID's! (PID's supported by parser and ECU)\n";
+
+static constexpr char polling_paused_msg[] =
+"\n\nSNAPSHOT (POLLING PAUSED): Press 'S' to resume, 'Esc' to stop";
 
 static constexpr char return_msg[] =
 "\n\nPRESS ANY KEY TO RETURN TO SENSOR MENU";
@@ -149,6 +153,18 @@ int SensorMenu::enter() {
                     // Get user input to stop polling on escape key on small timeout
                     if(terminal_->wait_key(20, input)) continue;
                     if (input == 27) polling = false;
+
+                    // 'S' toggles snapshot: freeze current values until 'S' or 'Esc' pressed
+                    if (input == 's' || input == 'S') {
+                        terminal_->display(polling_paused_msg);
+
+                        do {
+                            input = terminal_->wait_key();
+                        } while (input != 's' && input != 'S' && input != 27);
+
+                        // Resuming redraws from home, clear_below() wipes the paused message
+                        if (input == 27) polling = false;
+                    }
                 }
                 break;
 
