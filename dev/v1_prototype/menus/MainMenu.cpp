@@ -17,7 +17,7 @@ static constexpr char main_menu_msg[] =
 
 // Shutdown Confirmation Message
 static constexpr char shutdown_confirm_msg[] =
-"Are you sure you want to quit? Press enter to confirm.";
+"Are you sure you want to quit? Press enter to confirm.\n";
 
 static constexpr char shutdown_msg[] =
 "Shutting down OADT App...\n"
@@ -125,7 +125,10 @@ int MainMenu::enter() {
                 // Shutdown activated;
                 active = false;
                 terminal_->display((char*)shutdown_msg);
+                sleep_ms(3000);
+                terminal_->clear();
                 while (stdio_usb_connected()) sleep_ms(100);
+                
                 break;
             default:
                 // Unknown state machine state reached, error code returned.
