@@ -37,6 +37,12 @@ static constexpr char snapshot_msg[] =
 static constexpr char polling_paused_msg[] =
 "\n\nSNAPSHOT (POLLING PAUSED): Press 'S' to resume, 'Esc' to stop";
 
+static constexpr char freeze_frame_msg[] =
+"Freeze frame data (sensor values stored when DTC was set)\n";
+
+static constexpr char no_freeze_frame_msg[] =
+"\nNo freeze frame data stored on ECU.";
+
 static constexpr char return_msg[] =
 "\n\nPRESS ANY KEY TO RETURN TO SENSOR MENU";
 
@@ -119,6 +125,7 @@ int SensorMenu::enter() {
                         state = 2;
                         break;
                     case '3':
+                        state = 3;
                         break;
                     case 27:
                         active = false;
@@ -179,10 +186,103 @@ int SensorMenu::enter() {
                 state = 0;
                 break;
 
+            case 3:
+                // Freeze frame: sensor values ECU stored when a DTC was set
+                terminal_->clear();
+                terminal_->display(freeze_frame_msg);
+                display_freeze_frame();
+
+                terminal_->display(return_msg);
+                terminal_->wait_key();
+                state = 0;
+                break;
+
         }
     }
 
     return 0;
+}
+
+void SensorMenu::display_freeze_frame() {
+    CAN_DFrame response;
+    char response_buffer[128] = {'0'};
+    char dtc_buffer[6];
+    uint8_t pid = 0;
+    int status = 0;
+
+    // PID 0x02: DTC that caused the freeze frame to be stored (0000 = no freeze frame)
+    status = OBD_mode_2_request(0x02, response);
+    if (status == 1) return;    // Error already displayed
+
+    // Print Raw Response [DEBUG]
+    terminal_->display(response);
+
+    // ECU refused, reply too short to hold a DTC ([05] [42] [02] [frame] [A] [B]),
+    // or returned 0000, no freeze frame stored
+    uint16_t dtc = (response.Data[4] << 8) | response.Data[5];
+    if (status == 2 || response.Data[0] < 5 || dtc == 0x0000) {
+        terminal_->display(no_freeze_frame_msg);
+        return;
+    }
+
+    // Convert raw DTC bytes into 5-character code (e.g. P0301)
+    if (parser->convert_DTC(dtc, dtc_buffer)) {
+        terminal_->display(no_freeze_frame_msg);
+        return;
+    }
+
+    terminal_->display("\nSTORED BY DTC: ");
+    terminal_->display(dtc_buffer);
+    terminal_->display("\n");
+
+    // Supported freeze frame PID bit array (can differ from mode 1 supported PIDs)
+    uint8_t supported_PIDs[32] = {0};
+    for (int request_PID = 0x00; request_PID <= 0xC0; request_PID+=0x20) {
+        if (OBD_mode_2_request(request_PID, response)) break;
+
+        // Mode 2 reply has an extra frame number byte, so bitmask is Data[4..7]
+        for (int i = 0; i < 4; i++) {
+            for (int j = 0; j < 8; j++) {
+                if ((response.Data[i+4] >> (7-j)) & 1) {
+                    pid = request_PID + (i * 8) + j + 1;
+                    supported_PIDs[pid / 8] |= 0x80 >> (pid & 7);
+                }
+            }
+        }
+
+        // Check if next range is valid
+        if (!(response.Data[7] & 1)) break;
+    }
+
+    // Apply supported_PIDs bitmask against parser supported bitmask
+    for (int i=0; i < 32; i++) {
+        supported_PIDs[i] &= parser->parser_supported_PIDs[i];
+    }
+
+    for (int i=0; i<32; i++) {
+        if (supported_PIDs[i] == 0x00) continue;
+
+        for (int j=0; j<8; j++) {
+            pid = 8 * i + j;
+            // PID not supported, continue
+            if (!(supported_PIDs[i] & (0x80 >> j))) continue;
+
+            // Display PID data
+            terminal_->display("\n");
+            terminal_->display_byte_hex(pid);
+            terminal_->display(": ");
+
+            // Send transmit message with service mode 2 to get stored pid data
+            if (OBD_mode_2_request(pid, response)) continue;
+
+            // Mode 2 data starts at Data[4] (after [len] [42] [PID] [frame])
+            if(parser->convert_sensor_data(
+                pid, &(response.Data[4]),
+                response.Data[0] - 0x03, response_buffer, 128)) continue;// Parser does not accept input
+
+            terminal_->display(response_buffer);
+        }
+    }
 }
 
 void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
@@ -259,4 +359,44 @@ int SensorMenu::OBD_mode_1_request(uint8_t pid, CAN_DFrame& response) {
         }
 
         return 0;
+}
+
+int SensorMenu::OBD_mode_2_request(uint8_t pid, CAN_DFrame& response) {
+    // Create Mode 2 Request Frame (freeze frame number 0)
+    CAN_DFrame request_frame;
+    response.id = 0;
+    response.DLC = 0;
+    request_frame.id = 0x7DF;
+    request_frame.DLC = 8;
+    request_frame.Data[0] = 3;
+    request_frame.Data[1] = 2;
+    request_frame.Data[2] = pid;
+    request_frame.Data[3] = 0;
+
+    // Send CAN Frame
+    if(mcp2515->transmit(request_frame)) {
+        terminal_->display(transmission_error);
+        terminal_->wait_key();
+        return 1;
+    }
+
+    // Receive Frame, filter out bus traffic for ECU responding to request_PID only!
+    while (true) {
+        if(mcp2515->receive(response)) {
+            terminal_->display(reception_error);
+            terminal_->wait_key();
+            return 1;
+        }
+
+        if (response.id != 0x7E8) continue;
+
+        // Positive reply: [len] [42] [PID] [frame] [data...]
+        // ECU must echo requested frame number (0), otherwise reply isn't valid freeze frame data
+        if (response.Data[1] == 0x42 && response.Data[2] == pid) {
+            return (response.Data[3] == 0x00) ? 0 : 2;
+        }
+
+        // Negative reply: [03] [7F] [02] [NRC], ECU has no freeze frame data for this
+        if (response.Data[1] == 0x7F && response.Data[2] == 0x02) return 2;
+    }
 }
