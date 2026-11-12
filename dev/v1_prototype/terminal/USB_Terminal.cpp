@@ -146,7 +146,7 @@ int USB_Terminal::wait_byte(uint8_t &user_input) {
     while (c != '\n' && c != '\r') {
         if (c == EOF) { eof = true; break; }
 
-        if (c == '\b' || c == 0x7F) {
+        if (c == '\b' || c == 0x7F || c == 127) {
             // Backspace / DEL: drop the last char and erase it on the terminal
             if (len > 0) {
                 len--;
