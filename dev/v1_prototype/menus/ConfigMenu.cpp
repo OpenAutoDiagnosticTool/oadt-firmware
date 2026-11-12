@@ -67,7 +67,7 @@ static constexpr char address_input_prompt[] =
 "8-Bit Register Address (Ex: 0x0E, b00001100, 119) >>> ";
 
 static constexpr char mask_register_prompt[] = 
-"RX Buffer Mask & Filter Registers [Press Any Key to Return] >>>\n";
+"RX Buffer Mask & Filter Registers [Press Any Key to Return]:";
 
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
@@ -187,13 +187,13 @@ int ConfigMenu::enter() {
                         snprintf(input_line, 31, "%s%d%s", "\nRXF", i, "SIDH: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(sidh);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i, "SIDL: ");
+                        snprintf(input_line, 31, "%s%d%s", "RXF", i, "SIDL: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(sidl);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i, "EID8: ");
+                        snprintf(input_line, 31, "%s%d%s", "RXF", i, "EID8: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(eid8);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i, "EID0: ");
+                        snprintf(input_line, 31, "%s%d%s", "RXF", i, "EID0: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(eid0);
                     } else {
@@ -215,16 +215,16 @@ int ConfigMenu::enter() {
                             continue;
                         }
 
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i+3, "SIDH: ");
+                        snprintf(input_line, 32, "%s%d%s", "\nRXF", i+3, "SIDH: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(sidh);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i+3, "SIDL: ");
+                        snprintf(input_line, 31, "%s%d%s", " RXF", i+3, "SIDL: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(sidl);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i+3, "EID8: ");
+                        snprintf(input_line, 31, "%s%d%s", " RXF", i+3, "EID8: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(eid8);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i+3, "EID0: ");
+                        snprintf(input_line, 31, "%s%d%s", " RXF", i+3, "EID0: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(eid0);
                     } else {
@@ -248,13 +248,13 @@ int ConfigMenu::enter() {
                         snprintf(input_line, 31, "%s%d%s", "\nRXM", i, "SIDH: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(sidh);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXM", i, "SIDL: ");
+                        snprintf(input_line, 31, "%s%d%s", "RXM", i, "SIDL: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(sidl);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXM", i, "EID8: ");
+                        snprintf(input_line, 31, "%s%d%s", "RXM", i, "EID8: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(eid8);
-                        snprintf(input_line, 31, "%s%d%s", "\nRXM", i, "EID0: ");
+                        snprintf(input_line, 31, "%s%d%s", "RXM", i, "EID0: ");
                         terminal_->display(input_line);
                         terminal_->display_byte_hex(eid0);
                     } else {
@@ -264,6 +264,7 @@ int ConfigMenu::enter() {
                 }
 
                 terminal_->wait_key();
+                state = 0;
                 break;
             case 3:
                 // Manual Register Write Submenu
