@@ -44,7 +44,7 @@ int USB_Terminal::display(CAN_DFrame frame) {
 // Overload for displaying a single byte neatly
 int USB_Terminal::display_byte(uint8_t byte) {
     static constexpr char hex_digits[] = "0123456789ABCDEF";
-    char text[13];
+    char text[15];
 
     // Binary, MSB first, into text[0..7]
     for (int i = 0; i < 8; i++) {
@@ -53,10 +53,12 @@ int USB_Terminal::display_byte(uint8_t byte) {
 
     // Create Hexadecimal Representation
     text[8]  = '(';
-    text[9]  = hex_digits[byte >> 4];
-    text[10] = hex_digits[byte & 0x0F];
-    text[11] = ')';
-    text[12] = '\0';
+    text[9] = '0';
+    text[10] = 'x';
+    text[11]  = hex_digits[byte >> 4];
+    text[12] = hex_digits[byte & 0x0F];
+    text[13] = ')';
+    text[14] = '\0';
 
     // Print text to terminal
     display(text);
