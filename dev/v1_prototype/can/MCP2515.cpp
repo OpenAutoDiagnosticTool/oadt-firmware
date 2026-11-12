@@ -286,7 +286,9 @@ int MCP2515::transmit(CAN_DFrame frame) {
             modify_register(0x30, 0x08, 0);
         }  
     }        
-
+    
+    // DEBUG - CHECK MCP2515 REGISTERS
+    /*
     uint8_t stat, inte, intf, txb, eflg, tec;
     read_register(0x0E, stat);   // CANSTAT
     read_register(0x2B, inte);   // CANINTE
@@ -295,9 +297,9 @@ int MCP2515::transmit(CAN_DFrame frame) {
     read_register(0x2D, eflg);   // EFLG
     read_register(0x1C, tec);    // TEC
 
-    // DEBUG - CHECK MCP2515 REGISTERS
+    
     //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
-    //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));
+    //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
     return 1;
 }
 
