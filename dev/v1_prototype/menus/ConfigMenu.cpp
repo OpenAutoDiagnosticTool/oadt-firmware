@@ -2,6 +2,7 @@
 #include "terminal/USB_Terminal.h"
 #include "can/MCP2515.h"
 #include <stdint.h>
+#include <stdio.h>
 
 // String literals used for menu outputs
 static constexpr char config_mode_fail_msg[] =
@@ -64,6 +65,9 @@ static constexpr char manual_reg_read_prompt[] =
 
 static constexpr char address_input_prompt[] = 
 "8-Bit Register Address (Ex: 0x0E, b00001100, 119) >>> ";
+
+static constexpr char mask_register_prompt[] = 
+"RX Buffer Mask & Filter Registers [Press Any Key to Return] >>>\n";
 
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
@@ -161,9 +165,93 @@ int ConfigMenu::enter() {
                 }
                 break;
             case 2:
-                // TODO: First create MCP2515 read_mask_filter method to read registers in a block to display.
-                // Do that first, then implement this menu.
-                state = 0;
+                // MCP2515 RX Mask & Filter Submenu
+                terminal_->clear();
+                terminal_->display(mask_register_prompt);
+                valid = true;
+
+                uint8_t sidh, sidl, eid8, eid0; 
+
+                for (int i = 0; i < 3; i++) {
+                    input_byte = 4 * i;
+                    if (valid) {
+                        if (mcp2515->read_register(input_byte, sidh) || 
+                            mcp2515->read_register(input_byte+1, sidl) || 
+                            mcp2515->read_register(input_byte+2, eid8) || 
+                            mcp2515->read_register(input_byte+3, eid0)
+                        ) {
+                            valid = false;
+                            continue;
+                        }
+
+                        terminal_->display(snprintf("\nRXF%dSIDH: ", i));
+                        terminal_->display_byte_hex(sidh);
+                        terminal_->display(snprintf("\nRXF%dSIDL: ", i));
+                        terminal_->display_byte_hex(sidl);
+                        terminal_->display(snprintf("\nRXF%dEID8: ", i));
+                        terminal_->display_byte_hex(eid8);
+                        terminal_->display(snprintf("\nRXF%dEID0: ", i));
+                        terminal_->display_byte_hex(eid0);
+                    } else {
+                        state = 0;
+                        break;
+                    }
+
+                }
+
+                for (int i = 0; i < 3; i++) {
+                    input_byte = (4 * i) + 0x10;
+                    if (valid) {
+                        if (mcp2515->read_register(input_byte, sidh) || 
+                            mcp2515->read_register(input_byte+1, sidl) || 
+                            mcp2515->read_register(input_byte+2, eid8) || 
+                            mcp2515->read_register(input_byte+3, eid0)
+                        ) {
+                            valid = false;
+                            continue;
+                        }
+
+                        terminal_->display(snprintf("\nRXF%dSIDH: ", i+3));
+                        terminal_->display_byte_hex(sidh);
+                        terminal_->display(snprintf("\nRXF%dSIDL: ", i+3));
+                        terminal_->display_byte_hex(sidl);
+                        terminal_->display(snprintf("\nRXF%dEID8: ", i+3));
+                        terminal_->display_byte_hex(eid8);
+                        terminal_->display(snprintf("\nRXF%dEID0: ", i+3));
+                        terminal_->display_byte_hex(eid0);
+                    } else {
+                        state = 0;
+                        break;
+                    }
+                }
+
+                for (int i = 0; i < 2; i++) {
+                    input_byte = (4 * i) + 0x20;
+                    if (valid) {
+                        if (mcp2515->read_register(input_byte, sidh) || 
+                            mcp2515->read_register(input_byte+1, sidl) || 
+                            mcp2515->read_register(input_byte+2, eid8) || 
+                            mcp2515->read_register(input_byte+3, eid0)
+                        ) {
+                            valid = false;
+                            continue;
+                        }
+
+                        terminal_->display(snprintf("\nRXM%dSIDH: ", i));
+                        terminal_->display_byte_hex(sidh);
+                        terminal_->display(snprintf("\nRXM%dSIDL: ", i));
+                        terminal_->display_byte_hex(sidl);
+                        terminal_->display(snprintf("\nRXM%dEID8: ", i));
+                        terminal_->display_byte_hex(eid8);
+                        terminal_->display(snprintf("\nRXM%dEID0: ", i));
+                        terminal_->display_byte_hex(eid0);
+                    } else {
+                        state = 0;
+                        break;
+                    }
+                }
+
+                terminal_->wait_key();
                 break;
             case 3:
                 // Manual Register Write Submenu
