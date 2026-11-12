@@ -19,6 +19,10 @@ static constexpr char main_menu_msg[] =
 static constexpr char shutdown_confirm_msg[] =
 "Are you sure you want to quit? Press enter to confirm.";
 
+static constexpr char shutdown_msg[] =
+"Shutting down OADT App...\n"
+"Please disconnect the device and reconnect to reinitialize.\n";
+
 int MainMenu::enter() {        
     // Wait Until the Micro-USB is connected to computer
     while (!stdio_usb_connected()) sleep_ms(100);
@@ -120,6 +124,8 @@ int MainMenu::enter() {
             case 5:
                 // Shutdown activated;
                 active = false;
+                terminal_->display((char*)shutdown_msg);
+                while (stdio_usb_connected()) sleep_ms(100);
                 break;
             default:
                 // Unknown state machine state reached, error code returned.
