@@ -150,7 +150,7 @@ int USB_Terminal::wait_byte(uint8_t &user_input) {
             // Backspace / DEL: drop the last char and erase it on the terminal
             if (len > 0) {
                 len--;
-                printf("%c", c);
+                printf("%c", '\b');
             };
         } else {
             if (len < MAX_LEN) buf[len] = static_cast<char>(c);
