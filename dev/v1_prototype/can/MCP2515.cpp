@@ -264,18 +264,21 @@ int MCP2515::transmit(CAN_DFrame frame) {
             if (read_register(0x30, txb)) return 1;
 
             if ((txb & 0x70) == 0x00) {
-                // No Transmission Error, Return
-                uint8_t stat, inte, intf, txb, eflg, tec;
-                read_register(0x0E, stat);   // CANSTAT
-                read_register(0x2B, inte);   // CANINTE
-                read_register(0x2C, intf);   // CANINTF
-                read_register(0x30, txb);    // TXB0CTRL
-                read_register(0x2D, eflg);   // EFLG
-                read_register(0x1C, tec);    // TEC
-                
+
                 // DEBUG - CHECK MCP2515 REGISTERS
+                /*
+                // No Transmission Error, Return
+                //uint8_t stat, inte, intf, txb, eflg, tec;
+                //read_register(0x0E, stat);   // CANSTAT
+                //read_register(0x2B, inte);   // CANINTE
+                //read_register(0x2C, intf);   // CANINTF
+                //read_register(0x30, txb);    // TXB0CTRL
+                //read_register(0x2D, eflg);   // EFLG
+                //read_register(0x1C, tec);    // TEC
+                
+                
                 //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
-                //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));
+                //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
                 return 0;
             }            
         } else {
