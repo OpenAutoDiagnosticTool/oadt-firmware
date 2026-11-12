@@ -184,17 +184,15 @@ int ConfigMenu::enter() {
                             continue;
                         }
                         
-                        snprintf(input_line, 31, "%s%d%s", "\nRXF", i, "SIDH: ");
-                        terminal_->display(input_line);
+                        terminal_->display("\n\nRX Filter ");
+                        terminal_->display(i);
+                        terminal_->display("\nSIDH: ");
                         terminal_->display_byte_hex(sidh);
-                        snprintf(input_line, 31, "%s%d%s", "RXF", i, "SIDL: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" SIDL: ");
                         terminal_->display_byte_hex(sidl);
-                        snprintf(input_line, 31, "%s%d%s", "RXF", i, "EID8: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" EID8: ");
                         terminal_->display_byte_hex(eid8);
-                        snprintf(input_line, 31, "%s%d%s", "RXF", i, "EID0: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" EID0: ");
                         terminal_->display_byte_hex(eid0);
                     } else {
                         state = 0;
@@ -215,17 +213,15 @@ int ConfigMenu::enter() {
                             continue;
                         }
 
-                        snprintf(input_line, 32, "%s%d%s", "\nRXF", i+3, "SIDH: ");
-                        terminal_->display(input_line);
+                        terminal_->display("\n\nRX Filter ");
+                        terminal_->display(i+3);
+                        terminal_->display("\nSIDH: ");
                         terminal_->display_byte_hex(sidh);
-                        snprintf(input_line, 31, "%s%d%s", " RXF", i+3, "SIDL: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" SIDL: ");
                         terminal_->display_byte_hex(sidl);
-                        snprintf(input_line, 31, "%s%d%s", " RXF", i+3, "EID8: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" EID8: ");
                         terminal_->display_byte_hex(eid8);
-                        snprintf(input_line, 31, "%s%d%s", " RXF", i+3, "EID0: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" EID0: ");
                         terminal_->display_byte_hex(eid0);
                     } else {
                         state = 0;
@@ -245,17 +241,15 @@ int ConfigMenu::enter() {
                             continue;
                         }
 
-                        snprintf(input_line, 31, "%s%d%s", "\nRXM", i, "SIDH: ");
-                        terminal_->display(input_line);
+                        terminal_->display("\n\nRX Mask ");
+                        terminal_->display(i);
+                        terminal_->display("\nSIDH: ");
                         terminal_->display_byte_hex(sidh);
-                        snprintf(input_line, 31, "%s%d%s", "RXM", i, "SIDL: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" SIDL: ");
                         terminal_->display_byte_hex(sidl);
-                        snprintf(input_line, 31, "%s%d%s", "RXM", i, "EID8: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" EID8: ");
                         terminal_->display_byte_hex(eid8);
-                        snprintf(input_line, 31, "%s%d%s", "RXM", i, "EID0: ");
-                        terminal_->display(input_line);
+                        terminal_->display(" EID0: ");
                         terminal_->display_byte_hex(eid0);
                     } else {
                         state = 0;

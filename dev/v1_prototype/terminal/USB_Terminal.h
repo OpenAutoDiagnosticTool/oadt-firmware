@@ -22,7 +22,6 @@ class USB_Terminal {
         int clear();
         int clear_eol();
         int clear_below();
-
 };
 
 #endif

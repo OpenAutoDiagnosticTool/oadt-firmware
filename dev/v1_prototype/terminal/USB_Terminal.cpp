@@ -231,4 +231,3 @@ int USB_Terminal::clear_eol() {
 int USB_Terminal::clear_below() {
     return(display("\x1b[J"));
 }
-
