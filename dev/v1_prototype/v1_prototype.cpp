@@ -69,4 +69,6 @@ int main()
         sleep_ms(500);
         */
     }
+
+    return 1;
 }
