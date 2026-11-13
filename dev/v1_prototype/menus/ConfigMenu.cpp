@@ -384,7 +384,7 @@ int ConfigMenu::enter() {
                 terminal_->display(confirm_reset_chip);
 
                 input = terminal_->wait_key();
-                if (input == 27) {
+                if (input != 13) {
                     state = 0;
                     break;
                 }
