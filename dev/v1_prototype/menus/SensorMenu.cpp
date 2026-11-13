@@ -151,6 +151,7 @@ int SensorMenu::enter() {
                 while (polling) {
                     // Polling all supported PIDs menu.
                     terminal_->home();
+                    terminal_->display("\n\n\n\n");
                     display_supported_PIDs(supported_PIDs);
 
                     // DEBUG

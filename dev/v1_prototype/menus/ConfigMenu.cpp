@@ -269,19 +269,29 @@ int ConfigMenu::enter() {
                 terminal_->display("ADDRESS BYTE\n");
                 terminal_->display(address_input_prompt);
                 valid = true;
-                if (terminal_->wait_byte(input_byte)) {
+
+                status = terminal_->wait_byte(input_byte);
+                if (status == 1) {
                     // Error reached due to invalid input
                     terminal_->display(byte_invalid_msg);
                     valid = false;
+                } else if (status == 2) {
+                    state = 0;
+                    break;
                 }
 
                 if (valid) {
                     terminal_->display("\n\nREGISTER VALUE BYTE\n");
                     terminal_->display(address_input_prompt);
-                    if (terminal_->wait_byte(reg)) {
+
+                    status = terminal_->wait_byte(reg);
+                    if (status == 1) {
                         // Error reached due to invalid input
                         terminal_->display(byte_invalid_msg);
                         valid = false;
+                    } else if (status == 2) {
+                        state = 0;
+                        break;
                     }
                 }
 
@@ -324,11 +334,15 @@ int ConfigMenu::enter() {
                 terminal_->display(byte_format_msg);
                 terminal_->display(address_input_prompt);
 
-                if (terminal_->wait_byte(input_byte)) {
+                status = terminal_->wait_byte(input_byte);
+                if (status == 1) {
                     // Error reached due to invalid input
                     terminal_->display(byte_invalid_msg);
-                }
-                else {
+                    valid = false;
+                } else if (status == 2) {
+                    state = 0;
+                    break;
+                } else {
                     // Valid input received, continue to main logic.
                     // Send register_read value
                     if (mcp2515->read_register(input_byte, reg)) {

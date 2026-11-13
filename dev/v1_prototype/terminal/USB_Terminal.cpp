@@ -149,12 +149,15 @@ int USB_Terminal::wait_byte(uint8_t &user_input) {
         if (c == EOF) { eof = true; break; }
 
         if (c == '\b' || c == 127) {
-            // Backspace / DEL: drop the last char and erase it on the terminal
+            // Backspace: drop the last char and erase it on the terminal
             // (Move cursor back, overwrite char with space, move back again)
             if (len > 0) {
                 len--;
                 printf("\b \b");
             };
+        } else if (c == 27) {
+            // User backed out,
+            return 2;
         } else {
             if (len < MAX_LEN) buf[len] = static_cast<char>(c);
             printf("%c", c);
