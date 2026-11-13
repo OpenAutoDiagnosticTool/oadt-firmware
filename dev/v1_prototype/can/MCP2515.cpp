@@ -106,6 +106,11 @@ int MCP2515::safe_modify_register(uint8_t addr, uint8_t mask, uint8_t value) {
     // Returns 1 if register modify command fails
     // Returns 2 if register is in exclusion list
     
+    // Register Invalid
+    if (addr >= 0x80) {
+        return 1;
+    }
+
     // Prevent the user from BIT MODIFYing compatible TXRTSCTRL, BFPCTRL, CANINTF, and EFLG registers
     static constexpr uint8_t banned_regs[] = {0x0C,0x0D,0x2C,0x2D};
     for (uint8_t reg : banned_regs) {
@@ -462,6 +467,11 @@ int MCP2515::safe_write_register(uint8_t addr, uint8_t value) {
     // Returns '0' if successful
     // Returns '1' if write_register failed
     // Returns '2' if register on exclusion list
+
+    // Register Invalid
+    if (addr >= 0x80) {
+        return 1;
+    }
 
     // Prevent the user from writing to any TX/RX data registers
     if (addr > 0x30 && 0x00 < (addr & 0x0F) < 0x0E) {
