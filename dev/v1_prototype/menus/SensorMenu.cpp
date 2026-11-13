@@ -142,12 +142,15 @@ int SensorMenu::enter() {
                 terminal_->clear();
                 terminal_->display(active_polling_msg);
 
-                // Enter starts polling, any other key returns to sensor menu
+                // Enter starts polling, ONLY ESCAPE returns to sensor menu
                 // (Separate polling flag so a stray key doesn't exit the whole menu)
                 input = terminal_->wait_key();
-                polling = (input == 13);
-                if (!polling) state = 0;
+                if (input == 27) {
+                    state = 0;
+                    break;
+                }
 
+                polling = (input == 13);
                 while (polling) {
                     // Polling all supported PIDs menu.
                     terminal_->home();
