@@ -28,7 +28,7 @@ int USB_Terminal::display(int number)
 int USB_Terminal::display(CAN_DFrame frame) {
     // Print Out CAN Dataframe
     display("Response ID: ");
-    display(frame.id);
+    printf("0x%03X", frame.id);     // Print ID in Hexadecimal
     display("\nResponse DLC: ");
     display(frame.DLC);
     display("\n");
