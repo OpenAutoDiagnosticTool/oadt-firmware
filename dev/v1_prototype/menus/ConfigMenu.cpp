@@ -70,6 +70,9 @@ static constexpr char address_input_prompt[] =
 static constexpr char mask_register_prompt[] = 
 "RX Buffer Mask & Filter Registers [Press Any Key to Return]:";
 
+static constexpr char confirm_reset_chip[] = 
+"Are you sure that you want to reset the chip? Press 'Enter' to Confirm.\n";
+
 // Define Configuration Menu Implementation
 int ConfigMenu::enter() {
     // TODO: Add option to change from standard to extended frames.
@@ -378,6 +381,14 @@ int ConfigMenu::enter() {
 
                 break;
             case 5:
+                terminal_->display(confirm_reset_chip);
+                
+                input = terminal_->wait_key();
+                if (input == 27) {
+                    state = 0;
+                    break;
+                }
+
                 // Chip reset command menu
                 mcp2515->reset();
                 terminal_->display("\n\nMCP2515 Reset!");
