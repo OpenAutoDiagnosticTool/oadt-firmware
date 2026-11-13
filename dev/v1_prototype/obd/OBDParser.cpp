@@ -39,7 +39,7 @@ int OBDParser::convert_sensor_data(
             break;
         case 5:
             // Engine coolant temperature (°C)
-            snprintf(cb, buf_len, "COOLANT TEMP: %u °C", (data[0] - 40));
+            snprintf(cb, buf_len, "COOLANT TEMP: %d °C", (data[0] - 40));
             break;
         case 11:
             // Intake manifold absolute pressure (kPa)
@@ -59,7 +59,7 @@ int OBDParser::convert_sensor_data(
             break;
         case 15:
             // Intake air temperature
-            snprintf(cb, buf_len, "INTAKE AIR TEMP: %u °C", data[0] - 40);
+            snprintf(cb, buf_len, "INTAKE AIR TEMP: %d °C", data[0] - 40);
             break;
         case 16:
             // Air flow rate from mass air flow sensor
