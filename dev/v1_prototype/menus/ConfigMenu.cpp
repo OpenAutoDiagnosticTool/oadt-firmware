@@ -29,7 +29,8 @@ static constexpr char bitrate_options_msg[] =
 
 static constexpr char bitrate_change_ok_msg[] = 
 "Bitrate was changed successfully!\n"
-"Press any key to continue";
+"Bitrate Changed To: ";
+
 
 static constexpr char bitrate_change_fail_msg[] = 
 "Failed to change bitrate.\n"
@@ -50,7 +51,7 @@ static constexpr char byte_invalid_msg[] = "\nEntered register byte value is not
 
 static constexpr char invalid_register_msg[] = 
 "\nEntered register value is not a valid register!\n"
-"Register address must be from 0x00 to 0xE0!\n";
+"Register address must be from 0x00 to 0x7F!\n";
 
 static constexpr char banned_register_msg[] = 
 "\n\nEntered register value is banned from manual writing!\n"
@@ -84,6 +85,7 @@ int ConfigMenu::enter() {
 
     bool active = true;
     bool valid = false;
+    int bitrate = 500000;
     int state = 0;
     char input;
     char input_line[32];
@@ -139,24 +141,37 @@ int ConfigMenu::enter() {
                 status = 2;
                 switch(input) {
                     case '1':
-                        status = mcp2515->set_bitrate(500000);
+                        bitrate = 500000;
                         break;
                     case '2':
-                        status = mcp2515->set_bitrate(250000);
+                        bitrate = 250000;
                         break;
                     case '3':
-                        status = mcp2515->set_bitrate(125000);
+                        bitrate = 125000;
                         break;
                     case 27:
                         state = 0;
+                        status = 1;
                         break;
                     default:
-                        // Let state machine refresh case 1
+                        status = 1;
                         break;
-                } 
+                }
+
+                if (status == 1) { 
+                    // User pressed escape, return to config menu
+                    break;
+                }
+
+                status = mcp2515->set_bitrate(bitrate);
+
                 if (status == 0) {
                     // Show Set Bitmode Message OK
                     terminal_->display(bitrate_change_ok_msg);
+                    terminal_->display(bitrate/1000);
+                    terminal_->display("Kbps\n");
+                    terminal_->display("\nPRESS ANY KEY TO RETURN TO BITRATE MENU");
+
                     terminal_->wait_key();
                 } else if (status == 1) {
                     // Show Set Bitmode Failed
