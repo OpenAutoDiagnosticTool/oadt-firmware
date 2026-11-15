@@ -350,7 +350,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
         // Suspiciously read receive flag again to mitigate this possible race condition.
         if(read_register(0x2C, interrupts)) {
             modify_register(0x2B, 0x01, 0x00);
-            return 1;
+            //return 1;
         }
 
         // Throw stale data flag if tricky race condition is found.
