@@ -336,7 +336,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
     
     if (read_register(0x2C, interrupts)) return 1;
 
-    if (interrupts & 0x01 == 0x01) {
+    if (interrupts & 0x01) {
         // Stale data is being kept on receive buffer, need to read.
         stale_data = true;
     } else {
@@ -382,7 +382,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
     frame.id = (rx_data[1] << 3) + (rx_data[2] >> 5);
 
     // See if frame is extended or not
-    if (rx_data[2] & 0x04 == 0x04) {
+    if (rx_data[2] & 0x04) {
         // Frame has an extended ID
         frame.extended = true;
 
