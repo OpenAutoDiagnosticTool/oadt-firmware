@@ -51,12 +51,13 @@ int main()
     stdio_init_all();
 
     // Main App Loop (init() -> run menus -> init() -> ...)
-    while (true) {
-        // Initialize Controller
-        controller.init();
-
+    while (true) {        
+        
         // Initialize Terminal
         terminal.init();
+        
+        // Initialize Controller
+        controller.init();
 
         // Enter into entrypoint (main menu)
         main_menu.enter();
