@@ -155,7 +155,15 @@ int SensorMenu::enter() {
                     // Polling all supported PIDs menu.
                     terminal_->home();
                     terminal_->display("\n\n\n\n");
+                    
+                    // Send transmit message with service mode 1 to get pid data
+                    absolute_time_t before_PIDs_refreshed = get_absolute_time();
                     display_supported_PIDs(supported_PIDs);
+                    absolute_time_t after_PIDs_refreshed = get_absolute_time();
+
+                    terminal_->display("Time between data refreshes = ");
+                    terminal_->display((int) (after_PIDs_refreshed - before_PIDs_refreshed) * 1000);
+                    terminal_->display(" ms\n");
 
                     // DEBUG
                     // Wait for user entry to get next snapshot
@@ -289,10 +297,12 @@ void SensorMenu::display_freeze_frame() {
     }
 }
 
-void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
+void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32], bool show_latency = false) {
     CAN_DFrame response;
     char response_buffer[128] = {'0'};
     uint8_t pid = 0;
+    long long int worst_latency = -1;
+
 
     for (int i=0; i<32; i++) {
         if (supported_PIDs[i] == 0x00) continue;
@@ -308,7 +318,12 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
             terminal_->display(": ");
 
             // Send transmit message with service mode 1 to get pid data
+            absolute_time_t before_request = get_absolute_time();
             if (OBD_mode_1_request(pid, response)) continue;
+            absolute_time_t after_request = get_absolute_time();
+
+            //Add latency metric into OBD request
+            worst_latency = max(worst_latency, absolute_time_diff_us(after_request - before_request));
 
             if(parser->convert_sensor_data(
                 pid, &(response.Data[3]),
@@ -322,6 +337,13 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
             //terminal_->display(response);
         }
     }
+
+    if (show_latency) {
+        terminal_->display("\nHighest Sensor Request Latency: ");
+        terminal_->display(worst_latency * 1000);
+        termainal_->display(" ms\n");
+    }
+
     terminal_->clear_below();
 }
 
