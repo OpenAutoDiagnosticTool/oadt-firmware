@@ -162,7 +162,7 @@ int SensorMenu::enter() {
                     absolute_time_t after_PIDs_refreshed = get_absolute_time();
 
                     terminal_->display("Time between data refreshes = ");
-                    terminal_->display((int) (after_PIDs_refreshed - before_PIDs_refreshed) * 1000);
+                    terminal_->display((int) (absolute_time_diff_after_PIDs_refreshed - before_PIDs_refreshed) / 1000);
                     terminal_->display(" ms\n");
 
                     // DEBUG
@@ -297,7 +297,7 @@ void SensorMenu::display_freeze_frame() {
     }
 }
 
-void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32], bool show_latency = false) {
+void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
     CAN_DFrame response;
     char response_buffer[128] = {'0'};
     uint8_t pid = 0;
@@ -323,7 +323,8 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32], bool s
             absolute_time_t after_request = get_absolute_time();
 
             //Add latency metric into OBD request
-            worst_latency = max(worst_latency, absolute_time_diff_us(after_request - before_request));
+            if (absolute_time_diff_us(before_request, after_request) > worst_latency)
+                worst_latency = absolute_time_diff_us(before_request, after_request);
 
             if(parser->convert_sensor_data(
                 pid, &(response.Data[3]),
@@ -338,11 +339,9 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32], bool s
         }
     }
 
-    if (show_latency) {
-        terminal_->display("\nHighest Sensor Request Latency: ");
-        terminal_->display(worst_latency * 1000);
-        termainal_->display(" ms\n");
-    }
+    terminal_->display("\nHighest Sensor Request Latency: ");
+    terminal_->display(worst_latency / 1000);
+    terminal_->display(" ms\n");
 
     terminal_->clear_below();
 }
