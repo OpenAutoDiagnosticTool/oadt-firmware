@@ -38,6 +38,11 @@ int MCP2515::init() {
     gpio_set_dir(CS_PIN_, GPIO_OUT);
     gpio_put(CS_PIN_, 1);   // idle high
 
+    // Added LED Indicator Functionality
+    gpio_init(LED_PIN_);
+    gpio_set_dir(LED_PIN_, GPIO_OUT);
+    gpio_put(LED_PIN_, 0);
+
     // Initialize TX & RX Semaphores
     sem_init(&tx0_sem, 0, 1);
     sem_init(&tx1_sem, 0, 1);
@@ -50,7 +55,6 @@ int MCP2515::init() {
 
     // Reset chip to default settings
     reset();
-
 
 
     return 0;
@@ -133,9 +137,6 @@ int MCP2515::set_bitrate(int bitrate) {
     int found_n = 0;
     int found_div = 0;
 
-    /* --------------------------------------------------------*/
-    /* CLAUDE WROTE THE MAJORITY OF THIS SECTION, COULD BE BAD!*/
-    /* --------------------------------------------------------*/
     // Search N from 20 down to 8. Higher N gives finer sample-point control,
     // and N <= 20 lets us keep the sample point near 85-87% within segment limits.
     for (int n = 20; n >= 8; n--) {
@@ -250,6 +251,10 @@ int MCP2515::transmit(CAN_DFrame frame) {
     // Wait for Interrupt pin to go low, showing that transmission is over.
     for (int attempt = 0; attempt < max_attempts; attempt++) {
         sem_reset(&tx0_sem, 0);
+
+        // Turn CAN Activity LED On
+        gpio_put(LED_PIN_, 1);
+
         // Send RTS command for TX Buffer 0
         rts(0);
 
@@ -262,6 +267,9 @@ int MCP2515::transmit(CAN_DFrame frame) {
             // Check if TX successful. If TX successful, return 0.
             // If TX not successful, continue.
             
+            // Deactive Status LED
+            gpio_put(LED_PIN_, 0);
+
             // Check TXB0CTRL[4] TXERR
             uint8_t txb = 0x00;
 
@@ -284,6 +292,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
                 
                 //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
                 //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
+
                 return 0;
             }            
         } else {
@@ -305,6 +314,8 @@ int MCP2515::transmit(CAN_DFrame frame) {
     
     //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
     //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
+
+    gpio_put(LED_PIN_, 0);
     return 1;
 }
 
@@ -365,10 +376,13 @@ int MCP2515::receive(CAN_DFrame &frame) {
         if (sem_acquire_timeout_ms(&rx0_sem, rx_timeout)) {
             // Int pin pulled low.
             timed_out = false;
+            gpio_put(LED_PIN_, 1);
         }
 
         // Disable further RX interrupts
         modify_register(0x2B, 0x01, 0x00);
+
+        gpio_put(LED_PIN_, 0);
 
         // May want to change this int if you want to display separate timeout error.
         if (timed_out) return 1;
