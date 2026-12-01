@@ -41,6 +41,12 @@ int OBDParser::convert_sensor_data(
             // Engine coolant temperature (°C)
             snprintf(cb, buf_len, "COOLANT TEMP: %d °C", (data[0] - 40));
             break;
+
+        case 10:
+            // Fuel pressure (kPa)
+            snprintf(cb, buf_len, "FUEL PRESSURE: %u kPa", (data[0] * 3u));
+            break;
+
         case 11:
             // Intake manifold absolute pressure (kPa)
             snprintf(cb, buf_len, "INTAKE MANIFOLD ABSOLUTE PRESSURE: %u kPa", data[0]);
