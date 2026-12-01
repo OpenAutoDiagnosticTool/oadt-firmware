@@ -95,7 +95,7 @@ int SensorMenu::enter() {
         */
 
         // Check if next range is valid
-        if (!(response.Data[7] & 1)) break;
+        if (!(response.Data[6] & 1)) break;
     }
 
     // Now, apply supported_PIDs bitmask against 32 bytes of parser supported bitmask

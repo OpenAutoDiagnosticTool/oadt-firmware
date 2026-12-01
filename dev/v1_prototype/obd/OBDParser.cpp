@@ -75,6 +75,17 @@ int OBDParser::convert_sensor_data(
             // Absolute throttle position (%)
             snprintf(cb, buf_len, "ABSOLUTE THROTTLE POSITION: %u %%", (data[0] * 100u) / 255u);
             break;
+
+        case 31:
+            // Run time since engine start (seconds)
+            snprintf(cb, buf_len, "RUN TIME SINCE ENGINE START: %u s", (data[0] * 256u) +  data[1]);
+            break;
+        
+        case 33:
+            // Distance traveled with malfunction indicator lamp (MIL) on (km)
+            snprintf(cb, buf_len, "DISTANCE TRAVELED WITH MIL ON: %u km", (data[0] * 256u) + data[1]);
+            break;
+            
         default:
             // PID not supported (SAD)
             return 2;
