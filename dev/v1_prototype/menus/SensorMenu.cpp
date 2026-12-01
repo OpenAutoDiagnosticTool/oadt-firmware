@@ -157,13 +157,13 @@ int SensorMenu::enter() {
                     terminal_->display("\n\n\n\n");
                     
                     // Send transmit message with service mode 1 to get pid data
-                    //absolute_time_t before_PIDs_refreshed = get_absolute_time();
+                    absolute_time_t before_PIDs_refreshed = get_absolute_time();
                     display_supported_PIDs(supported_PIDs);
-                    //absolute_time_t after_PIDs_refreshed = get_absolute_time();
+                    absolute_time_t after_PIDs_refreshed = get_absolute_time();
 
-                    //terminal_->display("Time between data refreshes = ");
-                    //terminal_->display((int) (absolute_time_diff_after_PIDs_refreshed - before_PIDs_refreshed) / 1000);
-                    //terminal_->display(" ms\n");
+                    terminal_->display("Time between data refreshes = ");
+                    terminal_->display((int) (absolute_time_diff_us(before_PIDs_refreshed, after_PIDs_refreshed) / 1000));
+                    terminal_->display(" ms\n");
 
                     // DEBUG
                     // Wait for user entry to get next snapshot
@@ -340,8 +340,8 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
     }
 
     terminal_->display("\nHighest Sensor Request Latency: ");
-    terminal_->display(worst_latency / 1000);
-    terminal_->display(" ms\n");
+    terminal_->display(worst_latency);
+    terminal_->display(" us\n");
 
     terminal_->clear_below();
 }

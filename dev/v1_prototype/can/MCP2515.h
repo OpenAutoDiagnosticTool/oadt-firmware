@@ -22,7 +22,7 @@ class MCP2515 {
             int SCK_PIN,
             int INT_PIN,
             int LED_PIN,
-            int bitrate = 500000,
+            int bitrate = 5 * 1000000,
             int osc_freq = 16000000
         ) : 
         SPI_PORT_(SPI_PORT),
