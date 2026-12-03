@@ -22,11 +22,12 @@
 #define SCK_PIN 18
 #define INT_PIN 20
 #define CAN_STATUS_LED_PIN 13
+#define CAN_ERROR_LED_PIN 14
 
 // Statically Initialize Controller Class (Define Controller Pins Here)
 constinit MCP2515 controller{
-    SPI_PORT, RESET_PIN, CS_PIN, MISO_PIN,
-    MOSI_PIN, SCK_PIN, INT_PIN, CAN_STATUS_LED_PIN
+    SPI_PORT, RESET_PIN, CS_PIN, MISO_PIN, MOSI_PIN, 
+    SCK_PIN, INT_PIN, CAN_STATUS_LED_PIN, CAN_ERROR_LED_PIN
 };
 
 // Statically Initialize Terminal Class

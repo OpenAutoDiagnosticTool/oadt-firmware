@@ -21,7 +21,8 @@ class MCP2515 {
             int SI_PIN,
             int SCK_PIN,
             int INT_PIN,
-            int LED_PIN,
+            int STATUS_LED_PIN,
+            int ERROR_LED_PIN,
             int bitrate = 5 * 1000000,
             int osc_freq = 16000000
         ) : 
@@ -32,7 +33,8 @@ class MCP2515 {
         SI_PIN_(SI_PIN),
         SCK_PIN_(SCK_PIN),
         INT_PIN_(INT_PIN),
-        LED_PIN_(LED_PIN),
+        STATUS_LED_PIN_(STATUS_LED_PIN),
+        ERROR_LED_PIN_(ERROR_LED_PIN),
         bitrate_(bitrate),
         osc_freq_(osc_freq) {};
 
@@ -80,7 +82,8 @@ class MCP2515 {
         uint INT_PIN_;
         uint bitrate_;
         uint osc_freq_;
-        uint LED_PIN_;
+        uint STATUS_LED_PIN_;
+        uint ERROR_LED_PIN_;
         spi_inst_t* spi_ = nullptr;        
         semaphore_t rx0_sem{};
         semaphore_t rx1_sem{};

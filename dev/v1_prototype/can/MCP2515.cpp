@@ -38,10 +38,16 @@ int MCP2515::init() {
     gpio_set_dir(CS_PIN_, GPIO_OUT);
     gpio_put(CS_PIN_, 1);   // idle high
 
-    // Added LED Indicator Functionality
-    gpio_init(LED_PIN_);
-    gpio_set_dir(LED_PIN_, GPIO_OUT);
-    gpio_put(LED_PIN_, 0);
+    // Added LED Indicator Functionality:
+    // Yellow Status LED Activated when CAN Message is Transmitted/Received.
+    // Red Status LED Activated when CAN Message Transmission/Reception Fails, Resets upon Successful Transmission.
+    gpio_init(STATUS_LED_PIN_);
+    gpio_set_dir(STATUS_LED_PIN_, GPIO_OUT);
+    gpio_put(STATUS_LED_PIN_, 0);
+
+    gpio_init(ERROR_LED_PIN_);
+    gpio_set_dir(ERROR_LED_PIN_, GPIO_OUT);
+    gpio_put(ERROR_LED_PIN_, 0);
 
     // Initialize TX & RX Semaphores
     sem_init(&tx0_sem, 0, 1);
@@ -253,7 +259,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
         sem_reset(&tx0_sem, 0);
 
         // Turn CAN Activity LED On
-        gpio_put(LED_PIN_, 1);
+        gpio_put(STATUS_LED_PIN_, 1);
 
         // Send RTS command for TX Buffer 0
         rts(0);
@@ -268,13 +274,16 @@ int MCP2515::transmit(CAN_DFrame frame) {
             // If TX not successful, continue.
             
             // Deactive Status LED
-            gpio_put(LED_PIN_, 0);
+            gpio_put(STATUS_LED_PIN_, 0);
 
             // Check TXB0CTRL[4] TXERR
             uint8_t txb = 0x00;
 
             // Return 1 if register read failed
-            if (read_register(0x30, txb)) return 1;
+            if (read_register(0x30, txb)) {
+                gpio_put(ERROR_LED_PIN_, 1);
+                return 1;
+            }
 
             if ((txb & 0x70) == 0x00) {
 
@@ -292,7 +301,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
                 
                 //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
                 //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
-
+                gpio_put(ERROR_LED_PIN_, 0);
                 return 0;
             }            
         } else {
@@ -315,7 +324,8 @@ int MCP2515::transmit(CAN_DFrame frame) {
     //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
     //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
 
-    gpio_put(LED_PIN_, 0);
+    gpio_put(STATUS_LED_PIN_, 0);
+    gpio_put(ERROR_LED_PIN_, 1);
     return 1;
 }
 
@@ -361,7 +371,6 @@ int MCP2515::receive(CAN_DFrame &frame) {
         // Suspiciously read receive flag again to mitigate this possible race condition.
         if(read_register(0x2C, interrupts)) {
             modify_register(0x2B, 0x01, 0x00);
-            //return 1;
         }
 
         // Throw stale data flag if tricky race condition is found.
@@ -376,21 +385,27 @@ int MCP2515::receive(CAN_DFrame &frame) {
         if (sem_acquire_timeout_ms(&rx0_sem, rx_timeout)) {
             // Int pin pulled low.
             timed_out = false;
-            gpio_put(LED_PIN_, 1);
+            gpio_put(STATUS_LED_PIN_, 1);
         }
 
         // Disable further RX interrupts
         modify_register(0x2B, 0x01, 0x00);
 
-        gpio_put(LED_PIN_, 0);
+        gpio_put(STATUS_LED_PIN_, 0);
 
         // May want to change this int if you want to display separate timeout error.
-        if (timed_out) return 1;
+        if (timed_out) {
+            gpio_put(ERROR_LED_PIN_, 1);
+            return 1;
+        }
     }
 
     // Read RX0 buffer
     uint8_t rx_data[14];
-    if (read_RX_buffer(0, rx_data)) return 1;
+    if (read_RX_buffer(0, rx_data)) {
+        gpio_put(ERROR_LED_PIN_, 1);
+        return 1;
+    }
     
     // Parse RX Buffer into CAN Dataframe struct
     frame.id = (rx_data[1] << 3) + (rx_data[2] >> 5);
@@ -413,6 +428,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
         frame.Data[i] = rx_data[6+i];
     }
 
+    gpio_put(ERROR_LED_PIN_, 0);
     return 0;
 }
 
