@@ -89,11 +89,15 @@ char USB_Terminal::wait_key() {
 
 // Overload of wait_key that accepts a timeout in ms
 int USB_Terminal::wait_key(int timeout, char &input) {
-    input = getchar_timeout_us(timeout * 1000);
-    if (input == PICO_ERROR_TIMEOUT) {
+    // Keep result as int: storing PICO_ERROR_TIMEOUT (-2) in a char first turns it
+    // into 254 (char is unsigned on ARM), so the timeout would never be detected
+    int c = getchar_timeout_us(timeout * 1000);
+    if (c == PICO_ERROR_TIMEOUT) {
         input = '\0';
         return 1;
     }
+
+    input = (char) c;
 
     return 0;
 }
@@ -221,7 +225,7 @@ int USB_Terminal::home() {
 // Hide Cursor Method
 int USB_Terminal::hide_cursor() {
     // Send VT100 Hide Cursor code to terminal
-    return(display("\x1b[?25l)"));
+    return(display("\x1b[?25l"));
 }
 
 // Ckear Terminal Method
@@ -236,4 +240,11 @@ int USB_Terminal::clear_eol() {
 
 int USB_Terminal::clear_below() {
     return(display("\x1b[J"));
+}
+
+// Move cursor to a column on the current line (1 = leftmost), used for multi-column layouts
+int USB_Terminal::set_column(int column) {
+    // Send VT100 cursor horizontal absolute code to terminal
+    printf("\x1b[%dG", column);
+    return 0;
 }

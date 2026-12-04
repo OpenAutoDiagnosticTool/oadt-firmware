@@ -111,7 +111,7 @@ int OBDParser::convert_sensor_data(
             snprintf(cb, buf_len, "ABSOLUTE THROTTLE POSITION: %u %%", (data[0] * 100u) / 255u);
             break;
         
-        /*case 0x12:
+        case 0x12:
             // Commanded secondary air status
 
             switch(data[0]) {
@@ -131,9 +131,9 @@ int OBDParser::convert_sensor_data(
                     additional_parser_string = "INVALID RESPONSE";
                     break;
             }
-            snprintf(cb, buf_len, "COMMANDED SECONDARY AIR STATUS: %s", additional_parser_string);
+            snprintf(cb, buf_len, "COMMANDED SECONDARY AIR STATUS: %s", additional_parser_string.c_str());
             break;
-        */
+        
         case 0x13:
             additional_parser_string = "B1(";
             if (data[0] & 0x01) additional_parser_string.append("S1, ");
@@ -149,7 +149,7 @@ int OBDParser::convert_sensor_data(
             additional_parser_string.append(")");
 
             // Oxygen sensors present (2 banks, 4 sensors per bank)
-            snprintf(cb, buf_len, "OXYGEN SENSORS PRESENT: %s", additional_parser_string);
+            snprintf(cb, buf_len, "OXYGEN SENSORS PRESENT: %s", additional_parser_string.c_str());
             break;
 
         case 0x14:
@@ -277,7 +277,7 @@ int OBDParser::convert_sensor_data(
             }
 
             // OBD standards this vehicle conforms to
-            snprintf(cb, buf_len, "OBD STANDARD: %s", additional_parser_string);
+            snprintf(cb, buf_len, "OBD STANDARD: %s", additional_parser_string.c_str());
             break;
 
         case 0x1D:
@@ -300,7 +300,7 @@ int OBDParser::convert_sensor_data(
             additional_parser_string.append(")");
 
             // Oxygen sensors present (4 banks, 2 sensors per bank)
-            snprintf(cb, buf_len, "OXYGEN SENSORS PRESENT: %s", additional_parser_string);
+            snprintf(cb, buf_len, "OXYGEN SENSORS PRESENT: %s", additional_parser_string.c_str());
             break;
 
         case 0x1E:

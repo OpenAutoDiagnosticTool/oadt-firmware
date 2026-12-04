@@ -1,9 +1,7 @@
 #include "SensorMenu.h"
 #include "can/CanFrame.h"
 #include "obd/OBDParser.h"
-
-// [DEBUG]
-//#include <stdio.h>
+#include <stdio.h>
 
 // String literals used for menu outputs
 static constexpr char normal_mode_fail_msg[] =
@@ -31,11 +29,23 @@ static constexpr char active_polling_msg[] =
 "Press 'S' to Pause/Resume (Snapshot) While Polling\n"
 "Press 'Esc' to Stop Polling\n";
 
+// One line header redrawn every polling refresh (keeps total output short enough to avoid scrolling)
+static constexpr char polling_header_msg[] =
+"LIVE DATA (PID's supported by parser and ECU)   [S] Pause/Resume   [Esc] Stop";
+
 static constexpr char snapshot_msg[] =
-"Snapshot of all supported PID's! (PID's supported by parser and ECU)\n";
+"Snapshot of all supported PID's! (PID's supported by parser and ECU)";
 
 static constexpr char polling_paused_msg[] =
-"\n\nSNAPSHOT (POLLING PAUSED): Press 'S' to resume, 'Esc' to stop";
+"\nSNAPSHOT (POLLING PAUSED): Press 'S' to resume, 'Esc' to stop";
+
+// PID display layout: number of columns per row, and width (padding) of every column in characters.
+// Column n starts at terminal column (n * column_width) + 1. Terminal must be column_count * column_width wide.
+static constexpr int column_count = 3;
+static constexpr int column_width = 60;
+
+// Blank lines between the polling header (instructions) and the PID data
+static constexpr int header_spacing = 1;
 
 static constexpr char freeze_frame_msg[] =
 "Freeze frame data (sensor values stored when DTC was set)\n";
@@ -108,6 +118,7 @@ int SensorMenu::enter() {
     bool active = true;
     bool polling = false;
     char input;
+    char line_buffer[128] = {'0'};
     int status = 0;
     while(active) {
         switch(state) {
@@ -153,17 +164,30 @@ int SensorMenu::enter() {
                 polling = (input == 13);
                 while (polling) {
                     // Polling all supported PIDs menu.
+                    // Redraw in place from top of screen. Output must stay shorter than the
+                    // terminal window, otherwise every refresh scrolls the screen (flashing).
                     terminal_->home();
-                    terminal_->display("\n\n\n\n");
-                    
+                    terminal_->display(polling_header_msg);
+                    terminal_->clear_eol();
+
+                    // Blank spacing lines, cleared so leftover start screen text doesn't show
+                    for (int i = 0; i < header_spacing; i++) {
+                        terminal_->display("\n");
+                        terminal_->clear_eol();
+                    }
+
                     // Send transmit message with service mode 1 to get pid data
                     absolute_time_t before_PIDs_refreshed = get_absolute_time();
-                    display_supported_PIDs(supported_PIDs);
+                    long long worst_latency = display_supported_PIDs(supported_PIDs);
                     absolute_time_t after_PIDs_refreshed = get_absolute_time();
 
-                    terminal_->display("Time between data refreshes = ");
-                    terminal_->display((int) (absolute_time_diff_us(before_PIDs_refreshed, after_PIDs_refreshed) / 1000));
-                    terminal_->display(" ms\n");
+                    // Both timing metrics on one line, no trailing newline (avoids scrolling)
+                    snprintf(line_buffer, 128, "\nRefresh: %d ms | Worst request: %d us",
+                        (int) (absolute_time_diff_us(before_PIDs_refreshed, after_PIDs_refreshed) / 1000),
+                        (int) worst_latency);
+                    terminal_->display(line_buffer);
+                    terminal_->clear_eol();
+                    terminal_->clear_below();
 
                     // DEBUG
                     // Wait for user entry to get next snapshot
@@ -191,7 +215,9 @@ int SensorMenu::enter() {
                 // Snapshot: read every supported PID once, then hold the screen
                 terminal_->clear();
                 terminal_->display(snapshot_msg);
-                display_supported_PIDs(supported_PIDs);
+                snprintf(line_buffer, 128, "\nWorst request: %d us",
+                    (int) display_supported_PIDs(supported_PIDs));
+                terminal_->display(line_buffer);
 
                 terminal_->display(return_msg);
                 terminal_->wait_key();
@@ -297,13 +323,27 @@ void SensorMenu::display_freeze_frame() {
     }
 }
 
-void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
+// Displays supported PID's in column_count columns (fewer rows, so output fits in the terminal window).
+// Returns the worst single request latency in us (-1 if no request succeeded).
+long long SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
     CAN_DFrame response;
     char response_buffer[128] = {'0'};
+    char cells[column_count][column_width];     // Text for each column of the current row
+    int column = 0;
     uint8_t pid = 0;
     long long int worst_latency = -1;
-    uint8_t block_max = 5;
-    uint8_t block = 0;
+
+    // Draw a whole row at once, after all of its PID's are read, so a row never
+    // shows half updated while waiting on a CAN reply
+    auto draw_row = [this, &cells](int filled) {
+        terminal_->display("\n");
+        terminal_->clear_eol();     // Wipe the old row before redrawing it
+
+        for (int c = 0; c < filled; c++) {
+            terminal_->set_column(c * column_width + 1);
+            terminal_->display(cells[c]);
+        }
+    };
 
     for (int i=0; i<32; i++) {
         if (supported_PIDs[i] == 0x00) continue;
@@ -313,49 +353,42 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
             // PID not supported, continue
             if (!(supported_PIDs[i] & (0x80 >> j))) continue;
 
-            // Display PID data
-            if (block != block_max) {
-                terminal_->display(" ");
-            } else {
-                terminal_->display("\n");
-            }
-            terminal_->display_byte_hex(pid);
-            terminal_->display(": ");
-
             // Send transmit message with service mode 1 to get pid data
             absolute_time_t before_request = get_absolute_time();
-            if (OBD_mode_1_request(pid, response)) continue;
+            bool failed = OBD_mode_1_request(pid, response);
             absolute_time_t after_request = get_absolute_time();
 
             //Add latency metric into OBD request
-            if (absolute_time_diff_us(before_request, after_request) > worst_latency)
+            if (!failed && absolute_time_diff_us(before_request, after_request) > worst_latency)
                 worst_latency = absolute_time_diff_us(before_request, after_request);
 
-            if(parser->convert_sensor_data(
+            // Request failed or parser does not accept input, show PID with blank value
+            if (failed || parser->convert_sensor_data(
                 pid, &(response.Data[3]),
-                response.Data[0] - 0x02, response_buffer, 128)) continue;// Parser does not accept input
+                response.Data[0] - 0x02, response_buffer, 128)) {
+                response_buffer[0] = '\0';
+            }
 
-            terminal_->display(response_buffer);
-            terminal_->clear_eol();
+            // Cell is 1 character narrower than column, leaves a space before next column
+            snprintf(cells[column], column_width - 1, "0x%02X: %s", pid, response_buffer);
 
             // Print Raw Response [DEBUG]
             //terminal_->display("\n");
             //terminal_->display(response);
-            
-            if (block == block_max) {
-              block = 0;
-            } else {
-              block++;  
+
+            // Last column filled, draw the row
+            column++;
+            if (column == column_count) {
+                draw_row(column);
+                column = 0;
             }
-            
         }
     }
 
-    terminal_->display("\nHighest Sensor Request Latency: ");
-    terminal_->display(worst_latency);
-    terminal_->display(" us\n");
+    // Last row only partly filled, draw the columns it has
+    if (column > 0) draw_row(column);
 
-    terminal_->clear_below();
+    return worst_latency;
 }
 
 int SensorMenu::OBD_mode_1_request(uint8_t pid, CAN_DFrame& response) {
