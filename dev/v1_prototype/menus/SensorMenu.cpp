@@ -302,7 +302,8 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
     char response_buffer[128] = {'0'};
     uint8_t pid = 0;
     long long int worst_latency = -1;
-
+    uint8_t block_max = 5;
+    uint8_t block = 0;
 
     for (int i=0; i<32; i++) {
         if (supported_PIDs[i] == 0x00) continue;
@@ -313,7 +314,11 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
             if (!(supported_PIDs[i] & (0x80 >> j))) continue;
 
             // Display PID data
-            terminal_->display("\n");
+            if (block != block_max) {
+                terminal_->display(" ");
+            } else {
+                terminal_->display("\n");
+            }
             terminal_->display_byte_hex(pid);
             terminal_->display(": ");
 
@@ -336,6 +341,13 @@ void SensorMenu::display_supported_PIDs(const uint8_t supported_PIDs[32]) {
             // Print Raw Response [DEBUG]
             //terminal_->display("\n");
             //terminal_->display(response);
+            
+            if (block == block_max) {
+              block = 0;
+            } else {
+              block++;  
+            }
+            
         }
     }
 

@@ -111,7 +111,7 @@ int OBDParser::convert_sensor_data(
             snprintf(cb, buf_len, "ABSOLUTE THROTTLE POSITION: %u %%", (data[0] * 100u) / 255u);
             break;
         
-        case 0x12:
+        /*case 0x12:
             // Commanded secondary air status
 
             switch(data[0]) {
@@ -133,7 +133,7 @@ int OBDParser::convert_sensor_data(
             }
             snprintf(cb, buf_len, "COMMANDED SECONDARY AIR STATUS: %s", additional_parser_string);
             break;
-
+        */
         case 0x13:
             additional_parser_string = "B1(";
             if (data[0] & 0x01) additional_parser_string.append("S1, ");
