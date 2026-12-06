@@ -223,7 +223,7 @@ int DTCMenu::OBD_mode_3_request(ECUDTCs results[8], int& count) {
     };
 
     // Send CAN Frame
-    if(controller_->transmit(request_frame)) {
+    if(controller_->transmit(request_frame, false)) {
         terminal_->display(transmission_error);
         terminal_->wait_key();
         return 1;
@@ -233,7 +233,7 @@ int DTCMenu::OBD_mode_3_request(ECUDTCs results[8], int& count) {
     // Hard cap of 5 seconds in case an ECU keeps answering "response pending".
     absolute_time_t deadline = make_timeout_time_ms(5000);
     while (!time_reached(deadline)) {
-        if (controller_->receive(response)) break;
+        if (controller_->receive(response, false)) break;
 
         // Filter out bus traffic, ECU responses only!
         if (response.id < 0x7E8 || response.id > 0x7EF) continue;
@@ -320,7 +320,7 @@ int DTCMenu::send_flow_control(uint16_t ecu_id) {
     flow_frame.Data[1] = 0x00;  // Block size 0: send all remaining frames without waiting
     flow_frame.Data[2] = 0x05;  // STmin 5 ms between frames, gives us time to empty RX0
 
-    if(controller_->transmit(flow_frame)) {
+    if(controller_->transmit(flow_frame, false)) {
         terminal_->display(transmission_error);
         terminal_->wait_key();
         return 1;

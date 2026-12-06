@@ -22,7 +22,7 @@
 #define SCK_PIN 18
 #define INT_PIN 20
 #define CAN_STATUS_LED_PIN 13
-#define CAN_ERROR_LED_PIN 14
+#define CAN_ERROR_LED_PIN 12
 
 // Statically Initialize Controller Class (Define Controller Pins Here)
 constinit MCP2515 controller{

@@ -18,20 +18,48 @@ static constexpr char reception_error[] =
 static constexpr char sensor_menu_msg[] = 
 "SENSOR DATA MENU\n"
 "Input one of these keys to choose an option:\n"
-"[1] Poll all supported PID's\n"
+"[1] Poll PID's\n"
 "[2] Snapshot all supported PID's\n"
 "[3] Show freezeframe data\n"
-"[Esc] Return to Main Menu"; 
+"[Esc] Return to Main Menu";
 
-static constexpr char active_polling_msg[] = 
-"Actively polling all supported PID's! (PID's supported by parser and ECU)\n"
-"Press 'Enter' to Start Polling\n"
-"Press 'S' to Pause/Resume (Snapshot) While Polling\n"
-"Press 'Esc' to Stop Polling\n";
+static constexpr char active_polling_msg[] =
+"POLL PID'S MENU\n"
+"Input one of these keys to choose an option:\n"
+"[1] Poll all supported PID's (PID's supported by parser and ECU)\n"
+"[2] Poll sensor data only (live engine sensors)\n"
+"[Esc] Return to Sensor Menu\n"
+"While polling: Press 'S' to Pause/Resume (Snapshot), 'Esc' to Stop Polling\n";
+
+static constexpr char poll_return_msg[] =
+"\n\nPRESS ANY KEY TO RETURN TO POLL PID'S MENU";
 
 // One line header redrawn every polling refresh (keeps total output short enough to avoid scrolling)
 static constexpr char polling_header_msg[] =
 "LIVE DATA (PID's supported by parser and ECU)   [S] Pause/Resume   [Esc] Stop";
+
+static constexpr char live_sensors_header_msg[] =
+"LIVE SENSORS (ENGINE CHARACTERIZATION)   [S] Pause/Resume   [Esc] Stop";
+
+static constexpr char no_live_sensors_msg[] =
+"No live sensors supported by this vehicle!";
+
+// Live sensor PID's polled by "Poll sensor data only" (same bitmask format as parser_supported_PIDs).
+// Byte n covers PIDs (n*8) to (n*8 + 7), MSB = lowest PID: bit for a PID is 0x80 >> (PID % 8)
+static constexpr uint8_t live_sensor_PIDs[32] = {
+    0x0C,   // PIDs 0x00-0x07: 0x04 engine load, 0x05 coolant temp
+    0x1F,   // PIDs 0x08-0x0F: 0x0B MAP, 0x0C RPM, 0x0D vehicle speed, 0x0E timing advance, 0x0F intake air temp
+    0xC0,   // PIDs 0x10-0x17: 0x10 MAF air flow, 0x11 throttle position
+    0x01,   // PIDs 0x18-0x1F: 0x1F run time since engine start
+    0x00,   // PIDs 0x20-0x27
+    0x01,   // PIDs 0x28-0x2F: 0x2F fuel tank level
+    0x00, 0x00, 0x00,   // PIDs 0x30-0x47
+    0x40,   // PIDs 0x48-0x4F: 0x49 accelerator pedal position D
+    0x00,   // PIDs 0x50-0x57
+    0x08,   // PIDs 0x58-0x5F: 0x5C engine oil temp
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,   // PIDs 0x60-0xAF
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00    // PIDs 0xB0-0xFF
+};
 
 static constexpr char snapshot_msg[] =
 "Snapshot of all supported PID's! (PID's supported by parser and ECU)";
@@ -41,7 +69,7 @@ static constexpr char polling_paused_msg[] =
 
 // PID display layout: number of columns per row, and width (padding) of every column in characters.
 // Column n starts at terminal column (n * column_width) + 1. Terminal must be column_count * column_width wide.
-static constexpr int column_count = 3;
+static constexpr int column_count = 2;
 static constexpr int column_width = 60;
 
 // Blank lines between the polling header (instructions) and the PID data
@@ -113,10 +141,17 @@ int SensorMenu::enter() {
         supported_PIDs[i] &= parser->parser_supported_PIDs[i];
     }
 
+    // Live sensor PID's = supported (ECU & parser) PID's that are also on the live sensor list
+    uint8_t live_PIDs[32] = {0};
+    bool live_PIDs_found = false;
+    for (int i=0; i < 32; i++) {
+        live_PIDs[i] = supported_PIDs[i] & live_sensor_PIDs[i];
+        if (live_PIDs[i]) live_PIDs_found = true;
+    }
+
     // Entry checks passed, ECU talking to us!
     int state = 0;
     bool active = true;
-    bool polling = false;
     char input;
     char line_buffer[128] = {'0'};
     int status = 0;
@@ -153,61 +188,31 @@ int SensorMenu::enter() {
                 terminal_->clear();
                 terminal_->display(active_polling_msg);
 
-                // Enter starts polling, ONLY ESCAPE returns to sensor menu
-                // (Separate polling flag so a stray key doesn't exit the whole menu)
+                // Poll PID's menu: ONLY ESCAPE returns to sensor menu, any other key redraws.
+                // After polling stops ('Esc'), comes back to this menu.
                 input = terminal_->wait_key();
-                if (input == 27) {
-                    state = 0;
-                    break;
-                }
-
-                polling = (input == 13);
-                while (polling) {
-                    // Polling all supported PIDs menu.
-                    // Redraw in place from top of screen. Output must stay shorter than the
-                    // terminal window, otherwise every refresh scrolls the screen (flashing).
-                    terminal_->home();
-                    terminal_->display(polling_header_msg);
-                    terminal_->clear_eol();
-
-                    // Blank spacing lines, cleared so leftover start screen text doesn't show
-                    for (int i = 0; i < header_spacing; i++) {
-                        terminal_->display("\n");
-                        terminal_->clear_eol();
-                    }
-
-                    // Send transmit message with service mode 1 to get pid data
-                    absolute_time_t before_PIDs_refreshed = get_absolute_time();
-                    long long worst_latency = display_supported_PIDs(supported_PIDs);
-                    absolute_time_t after_PIDs_refreshed = get_absolute_time();
-
-                    // Both timing metrics on one line, no trailing newline (avoids scrolling)
-                    snprintf(line_buffer, 128, "\nRefresh: %d ms | Worst request: %d us",
-                        (int) (absolute_time_diff_us(before_PIDs_refreshed, after_PIDs_refreshed) / 1000),
-                        (int) worst_latency);
-                    terminal_->display(line_buffer);
-                    terminal_->clear_eol();
-                    terminal_->clear_below();
-
-                    // DEBUG
-                    // Wait for user entry to get next snapshot
-                    //terminal_->wait_key();
-
-                    // Get user input to stop polling on escape key on small timeout
-                    if(terminal_->wait_key(20, input)) continue;
-                    if (input == 27) polling = false;
-
-                    // 'S' toggles snapshot: freeze current values until 'S' or 'Esc' pressed
-                    if (input == 's' || input == 'S') {
-                        terminal_->display(polling_paused_msg);
-
-                        do {
-                            input = terminal_->wait_key();
-                        } while (input != 's' && input != 'S' && input != 27);
-
-                        // Resuming redraws from home, clear_below() wipes the paused message
-                        if (input == 27) polling = false;
-                    }
+                switch(input) {
+                    case '1':
+                        // Poll all supported PID's (ECU & parser)
+                        poll_PIDs(supported_PIDs, polling_header_msg);
+                        break;
+                    case '2':
+                        // Poll sensor data only: live engine sensors supported by ECU & parser
+                        if (!live_PIDs_found) {
+                            // No live sensors on this vehicle, nothing to poll
+                            terminal_->clear();
+                            terminal_->display(no_live_sensors_msg);
+                            terminal_->display(poll_return_msg);
+                            terminal_->wait_key();
+                        } else {
+                            poll_PIDs(live_PIDs, live_sensors_header_msg);
+                        }
+                        break;
+                    case 27:
+                        state = 0;
+                        break;
+                    default:
+                        break;
                 }
                 break;
 
@@ -239,6 +244,61 @@ int SensorMenu::enter() {
     }
 
     return 0;
+}
+
+// Polls the PID's set in PIDs[] (same bitmask format as parser_supported_PIDs) until 'Esc' is pressed.
+// Screen is redrawn in place every refresh, 'S' pauses/resumes. Shared by both polling menu options.
+void SensorMenu::poll_PIDs(const uint8_t PIDs[32], const char* header) {
+    char line_buffer[128] = {'0'};
+    char input;
+    bool polling = true;
+
+    while (polling) {
+        // Redraw in place from top of screen. Output must stay shorter than the
+        // terminal window, otherwise every refresh scrolls the screen (flashing).
+        terminal_->home();
+        terminal_->display(header);
+        terminal_->clear_eol();
+
+        // Blank spacing lines, cleared so leftover start screen text doesn't show
+        for (int i = 0; i < header_spacing; i++) {
+            terminal_->display("\n");
+            terminal_->clear_eol();
+        }
+
+        // Send transmit message with service mode 1 to get pid data
+        absolute_time_t before_PIDs_refreshed = get_absolute_time();
+        long long worst_latency = display_supported_PIDs(PIDs);
+        absolute_time_t after_PIDs_refreshed = get_absolute_time();
+
+        // Both timing metrics on one line, no trailing newline (avoids scrolling)
+        snprintf(line_buffer, 128, "\n\nPoll Data Refresh Rate: %d samples per second\nHighest Request Latency: %.2f ms",
+            (int) (1.0f / (float) (absolute_time_diff_us(before_PIDs_refreshed, after_PIDs_refreshed) / 1000000.0f)),
+            (float) worst_latency / 1000.0f);
+        terminal_->display(line_buffer);
+        terminal_->clear_eol();
+        terminal_->clear_below();
+
+        // DEBUG
+        // Wait for user entry to get next snapshot
+        //terminal_->wait_key();
+
+        // Get user input to stop polling on escape key on small timeout
+        if(terminal_->wait_key(20, input)) continue;
+        if (input == 27) polling = false;
+
+        // 'S' toggles snapshot: freeze current values until 'S' or 'Esc' pressed
+        if (input == 's' || input == 'S') {
+            terminal_->display(polling_paused_msg);
+
+            do {
+                input = terminal_->wait_key();
+            } while (input != 's' && input != 'S' && input != 27);
+
+            // Resuming redraws from home, clear_below() wipes the paused message
+            if (input == 27) polling = false;
+        }
+    }
 }
 
 void SensorMenu::display_freeze_frame() {

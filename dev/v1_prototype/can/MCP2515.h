@@ -43,8 +43,8 @@ class MCP2515 {
 
         // Define Required Overwritten Implementations for Interface 
         int set_bitrate(int bitrate);
-        int transmit(CAN_DFrame frame);
-        int receive(CAN_DFrame &frame);
+        int transmit(CAN_DFrame frame, bool flag_error = true);
+        int receive(CAN_DFrame &frame, bool flag_error = true);
 
         // Define MCP2515-Specific Public Classes
         int read_register(uint8_t addr, uint8_t &out);

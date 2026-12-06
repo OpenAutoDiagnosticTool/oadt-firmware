@@ -198,7 +198,7 @@ int MCP2515::set_bitrate(int bitrate) {
 
 // Method to Send Arbitrary CAN Dataframe Messages
 // Note: This method will also ensure that Extended ID mode is enabled if extended = true.
-int MCP2515::transmit(CAN_DFrame frame) {
+int MCP2515::transmit(CAN_DFrame frame, bool flag_error) {
     int max_attempts = 5;
     int tx_timeout = 50; // TX Timeout in ms
 
@@ -281,7 +281,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
 
             // Return 1 if register read failed
             if (read_register(0x30, txb)) {
-                gpio_put(ERROR_LED_PIN_, 1);
+                if (flag_error) gpio_put(ERROR_LED_PIN_, 1);
                 return 1;
             }
 
@@ -301,7 +301,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
                 
                 //printf("STAT=%02X INTE=%02X INTF=%02X TXB0=%02X EFLG=%02X TEC=%u INTpin=%d\n",
                 //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
-                gpio_put(ERROR_LED_PIN_, 0);
+                if (flag_error) gpio_put(ERROR_LED_PIN_, 0);
                 return 0;
             }            
         } else {
@@ -325,7 +325,7 @@ int MCP2515::transmit(CAN_DFrame frame) {
     //    stat, inte, intf, txb, eflg, tec, gpio_get(INT_PIN_));*/
 
     gpio_put(STATUS_LED_PIN_, 0);
-    gpio_put(ERROR_LED_PIN_, 1);
+    if (flag_error) gpio_put(ERROR_LED_PIN_, 1);
     return 1;
 }
 
@@ -342,7 +342,7 @@ int MCP2515::rts(uint8_t buffer) {
 }
 
 // Method to Receive Arbitrary CAN Messages on RX0 Buffer
-int MCP2515::receive(CAN_DFrame &frame) {
+int MCP2515::receive(CAN_DFrame &frame, bool flag_error) {
     int rx_timeout = 1000; // One second RX timeout
 
     // Two situations can arise:
@@ -395,7 +395,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
 
         // May want to change this int if you want to display separate timeout error.
         if (timed_out) {
-            gpio_put(ERROR_LED_PIN_, 1);
+            if (flag_error) gpio_put(ERROR_LED_PIN_, 1);
             return 1;
         }
     }
@@ -403,7 +403,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
     // Read RX0 buffer
     uint8_t rx_data[14];
     if (read_RX_buffer(0, rx_data)) {
-        gpio_put(ERROR_LED_PIN_, 1);
+        if (flag_error) gpio_put(ERROR_LED_PIN_, 1);
         return 1;
     }
     
@@ -428,7 +428,7 @@ int MCP2515::receive(CAN_DFrame &frame) {
         frame.Data[i] = rx_data[6+i];
     }
 
-    gpio_put(ERROR_LED_PIN_, 0);
+    if (flag_error) gpio_put(ERROR_LED_PIN_, 0);
     return 0;
 }
 
