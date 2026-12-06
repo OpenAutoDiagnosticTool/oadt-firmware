@@ -35,37 +35,37 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(v1_prototype 
-v1_prototype.cpp 
-can/MCP2515.cpp
-terminal/USB_Terminal.cpp
-menus/MainMenu.cpp
-menus/ConfigMenu.cpp
-menus/SensorMenu.cpp
-menus/DTCMenu.cpp
-obd/OBDParser.cpp)
+add_executable(oadt_app 
+src/oadt_app.cpp 
+src/can/MCP2515.cpp
+src/terminal/USB_Terminal.cpp
+src/menus/MainMenu.cpp
+src/menus/ConfigMenu.cpp
+src/menus/SensorMenu.cpp
+src/menus/DTCMenu.cpp
+src/obd/OBDParser.cpp)
 
-pico_set_program_name(v1_prototype "v1_prototype")
-pico_set_program_version(v1_prototype "0.1")
+pico_set_program_name(oadt_app "oadt_app")
+pico_set_program_version(oadt_app "1.0")
 
 # Modify the below lines to enable/disable output over UART/USB
-pico_enable_stdio_uart(v1_prototype 0)
-pico_enable_stdio_usb(v1_prototype 1)
+pico_enable_stdio_uart(oadt_app 0)
+pico_enable_stdio_usb(oadt_app 1)
 
 # Add the standard library to the build
-target_link_libraries(v1_prototype
+target_link_libraries(oadt_app
         pico_stdlib)
 
 # Add the standard include files to the build
-target_include_directories(v1_prototype PRIVATE
+target_include_directories(oadt_app PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
 )
 
 # Add any user requested libraries
-target_link_libraries(v1_prototype 
+target_link_libraries(oadt_app
         hardware_spi
         hardware_watchdog
         )
 
-pico_add_extra_outputs(v1_prototype)
+pico_add_extra_outputs(oadt_app)
 
